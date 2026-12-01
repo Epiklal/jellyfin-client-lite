@@ -28,6 +28,7 @@ from .client import JellyfinClient, Track, album_tracks, shuffled, sorted_tracks
 from .discord import DiscordPresence
 from .reporting import PlaybackReporter
 from .i18n import t
+from .nowplaying import COVER_SIZE, NowPlayingFile
 from .player import MPVPlayer, replaygain_args
 from .widgets import (
     Control,
@@ -287,6 +288,10 @@ class SettingsScreen(ModalScreen[Optional[dict]]):
             with Horizontal(classes="switch-row"):
                 yield Label(t("Wiedergabe an Jellyfin melden"))
                 yield Switch(self._settings["report_playback"], id="set-report")
+            if "taskbar_lyrics" in self._settings:
+                with Horizontal(classes="switch-row"):
+                    yield Label(t("In der Taskleiste anzeigen (Panel-Widget)"))
+                    yield Switch(self._settings["taskbar_lyrics"], id="set-taskbar")
             with Horizontal():
                 yield Label(t("Beim Start: Reihenfolge"))
                 yield Select(
@@ -319,6 +324,8 @@ class SettingsScreen(ModalScreen[Optional[dict]]):
             }
             if "discord_presence" in self._settings:
                 result["discord_presence"] = self.query_one("#set-discord", Switch).value
+            if "taskbar_lyrics" in self._settings:
+                result["taskbar_lyrics"] = self.query_one("#set-taskbar", Switch).value
             self.dismiss(result)
         else:
             self.dismiss(None)
@@ -355,6 +362,7 @@ class JellyfinClientLite(App):
         config: Optional[dict] = None,
         save_config: Optional[Callable[[], None]] = None,
         reporter: Optional[PlaybackReporter] = None,
+        now_playing: Optional[NowPlayingFile] = None,
     ):
         # ansi_color=True: Textual malt keine eigene RGB-Hintergrundfarbe über
         # den Screen, sondern lässt die Standardfarbe (und damit z.B. die
@@ -368,6 +376,7 @@ class JellyfinClientLite(App):
         self.client = client
         self.presence = presence
         self.reporter = reporter
+        self.now_playing = now_playing  # Titel + Songtextzeile fürs Panel-Widget
         self.player: Optional[MPVPlayer] = None
         self.queue: List[Track] = []
         self.current_index: int = -1
@@ -701,6 +710,7 @@ class JellyfinClientLite(App):
             return
         self._refresh_status()
         self._sync_lyrics()
+        self._export_now_playing()
         if self._halted:
             return
         if self.player.failures >= MAX_FAILURES:
@@ -811,8 +821,14 @@ class JellyfinClientLite(App):
     def show_lyrics(self) -> bool:
         return bool(self.config.get("show_lyrics", True))
 
+    @property
+    def taskbar_lyrics(self) -> bool:
+        return self.now_playing is not None and bool(self.config.get("taskbar_lyrics", True))
+
     def _apply_view(self) -> None:
         """Cover und Songtext je nach Einstellung ein- bzw. ausblenden."""
+        if self.now_playing and not self.taskbar_lyrics:
+            self.now_playing.clear()
         self.main.query_one("#now-playing").set_class(self.show_cover, "with-cover")
         self.main.query_one("#side").set_class(self.show_lyrics, "with-lyrics")
         self._load_extras(force=True)
@@ -849,9 +865,16 @@ class JellyfinClientLite(App):
         self._lyrics, self._lyric_line = [], -1
         if self.show_lyrics:
             self._show_lyrics_text(t("Lade Songtext ..."))
+        if self.show_lyrics or self.taskbar_lyrics:
             self.run_worker(
                 lambda: self._fetch_lyrics(track), thread=True, exit_on_error=False,
                 group="lyrics", exclusive=True,
+            )
+        if self.taskbar_lyrics and track.cover_id != self.now_playing.cover_for:
+            # Größer als im Terminal: fürs Popup des Panel-Widgets
+            self.run_worker(
+                lambda: self._fetch_panel_cover(track), thread=True, exit_on_error=False,
+                group="panel-cover", exclusive=True,
             )
         if self.show_cover:
             cover_id = track.cover_id
@@ -884,6 +907,20 @@ class JellyfinClientLite(App):
         if self._is_current(track):
             self.main.query_one(CoverArt).set_art(art)
 
+    def _fetch_panel_cover(self, track: Track) -> None:
+        data = None
+        if track.cover_id:
+            try:
+                data = self.client.fetch_cover(track.cover_id, size=COVER_SIZE)
+            except Exception:
+                return  # beim nächsten Titel wieder versuchen
+        self.call_from_thread(self._on_panel_cover, track, data)
+
+    def _on_panel_cover(self, track: Track, data) -> None:
+        if self.taskbar_lyrics and self._is_current(track):
+            self.now_playing.set_cover(track.cover_id, data)
+            self._export_now_playing()
+
     def _fetch_lyrics(self, track: Track) -> None:
         try:
             lines = self.client.fetch_lyrics(track.id)
@@ -895,11 +932,15 @@ class JellyfinClientLite(App):
         if not self._is_current(track):
             return
         self._lyrics, self._lyric_line = lines, -1
-        if not lines:
-            self._show_lyrics_text(t("Kein Songtext vorhanden."))
-            return
-        self._render_lyrics()
+        if self.taskbar_lyrics:
+            self.now_playing.set_lyrics(track.id, lines)
+        if self.show_lyrics:
+            if lines:
+                self._render_lyrics()
+            else:
+                self._show_lyrics_text(t("Kein Songtext vorhanden."))
         self._sync_lyrics()
+        self._export_now_playing()
 
     def _show_lyrics_text(self, message: str) -> None:
         self.main.query_one("#lyrics-text", Static).update(Text(message, style="dim"))
@@ -915,7 +956,7 @@ class JellyfinClientLite(App):
     def _sync_lyrics(self) -> None:
         """Bei zeitgenau hinterlegtem Songtext die aktuelle Zeile hervorheben
         und in den sichtbaren Bereich scrollen."""
-        if not (self.show_lyrics and self._lyrics and self.player):
+        if not (self._lyrics and self.player):
             return
         if any(start is None for start, _ in self._lyrics):
             return
@@ -928,9 +969,34 @@ class JellyfinClientLite(App):
                 break
         if line != self._lyric_line:
             self._lyric_line = line
-            self._render_lyrics()
-            panel = self.main.query_one("#lyrics-panel", VerticalScroll)
-            panel.scroll_to(y=max(0, line - panel.size.height // 2), animate=False)
+            if self.show_lyrics:
+                self._render_lyrics()
+                panel = self.main.query_one("#lyrics-panel", VerticalScroll)
+                panel.scroll_to(y=max(0, line - panel.size.height // 2), animate=False)
+
+    def _export_now_playing(self) -> None:
+        """Titel, Songtextzeile und Position fürs Panel-Widget hinterlegen."""
+        if not self.taskbar_lyrics:
+            return
+        if self.player is None or self._halted or not 0 <= self.current_index < len(self.queue):
+            self.now_playing.clear()
+            return
+        track = self.queue[self.current_index]
+        line = None  # kein zeitgenauer Songtext (oder noch nicht geladen)
+        if track.id == self._extras_for and self._lyrics and all(
+            start is not None for start, _ in self._lyrics
+        ):
+            line = self._lyrics[self._lyric_line][1] if self._lyric_line >= 0 else ""
+        mpv_pid = getattr(self.player, "pid", None)
+        self.now_playing.update(
+            track.title, track.artist, line, self.player.is_paused,
+            track_id=track.id,
+            album=track.album,
+            index=self._lyric_line if line is not None else -1,
+            position=self.player.position,
+            duration=self.player.duration or track.duration_seconds,
+            mpv_pid=mpv_pid if isinstance(mpv_pid, int) else None,
+        )
 
     def action_search(self) -> None:
         if not self.all_tracks or isinstance(self.screen, SettingsScreen):
@@ -1023,6 +1089,8 @@ class JellyfinClientLite(App):
         }
         if self.presence:
             current["discord_presence"] = self.config.get("discord_presence", True)
+        if self.now_playing:
+            current["taskbar_lyrics"] = self.config.get("taskbar_lyrics", True)
 
         def done(result: Optional[dict]) -> None:
             if result is None:
@@ -1055,6 +1123,8 @@ class JellyfinClientLite(App):
             self._refresh_status()
 
     def on_unmount(self) -> None:
+        if self.now_playing:
+            self.now_playing.clear()
         if self.presence:
             self.presence.close()
         if self.reporter:
