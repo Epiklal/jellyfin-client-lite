@@ -299,12 +299,12 @@ class JellyfinClient:
         resp.raise_for_status()
         return resp.json().get("TotalRecordCount", 0)
 
-    def fetch_cover(self, item_id: str) -> Optional[bytes]:
+    def fetch_cover(self, item_id: str, size: int = 96) -> Optional[bytes]:
         """Kleines Cover (Album oder Titel), None wenn es keins gibt. Der Token
         geht als Header mit, nicht in der Adresse."""
         resp = self._session.get(
             f"{self.server_url}/Items/{item_id}/Images/Primary",
-            params={"maxWidth": 96, "maxHeight": 96, "quality": 80},
+            params={"maxWidth": size, "maxHeight": size, "quality": 80},
             timeout=10,
         )
         if resp.status_code == 404:

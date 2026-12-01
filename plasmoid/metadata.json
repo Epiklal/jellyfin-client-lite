@@ -1,0 +1,24 @@
+{
+    "KPlugin": {
+        "Id": "org.jfclite.lyrics",
+        "Name": "Jellyfin Client Lite – Lyrics",
+        "Name[de]": "Jellyfin Client Lite – Songtext",
+        "Description": "Shows the current lyric line of jellyfin-client-lite in the panel",
+        "Description[de]": "Zeigt die aktuelle Songtextzeile von jellyfin-client-lite in der Taskleiste",
+        "Icon": "jellyfin-client-lite",
+        "Category": "Multimedia",
+        "Version": "1.1",
+        "License": "Apache-2.0",
+        "Authors": [
+            {
+                "Name": "jellyfin-client-lite"
+            }
+        ],
+        "FormFactors": [
+            "panel",
+            "desktop"
+        ]
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

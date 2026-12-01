@@ -56,6 +56,7 @@ EN = {
     "Songtext anzeigen": "Show lyrics",
     "Aktuellen Titel in Discord teilen": "Share current track on Discord",
     "Wiedergabe an Jellyfin melden": "Report playback to Jellyfin",
+    "In der Taskleiste anzeigen (Panel-Widget)": "Show in the taskbar (panel widget)",
     "Beim Start: Reihenfolge": "Order at startup",
     "Sprache": "Language",
     "Speichern": "Save",
