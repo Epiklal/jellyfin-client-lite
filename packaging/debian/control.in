@@ -4,7 +4,7 @@ Section: sound
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.10), python3-textual (>= 2.1) | python3-venv, python3-requests, mpv
-Recommends: mpv-mpris, playerctl, python3-pil
+Recommends: mpv-mpris, playerctl, python3-pil, python3-pyside6.qtwidgets
 Conflicts: jellyfin-tui-lite
 Replaces: jellyfin-tui-lite
 Maintainer: ketchupboy

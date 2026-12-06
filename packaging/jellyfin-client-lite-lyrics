@@ -1,0 +1,3 @@
+#!/bin/sh
+# Songtext-Fenster (Cover, Vorspul-Balken, Knöpfe) zum laufenden Player
+cd /usr/lib/jellyfin-client-lite && exec python3 -m jfclite.lyrics_window "$@"
