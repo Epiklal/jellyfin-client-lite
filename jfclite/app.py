@@ -474,7 +474,7 @@ class JellyfinClientLite(App):
                 tracks, fetched_at = cached
                 self.call_from_thread(self._on_library_loaded, tracks)
                 try:
-                    if not self.client.library_changed(len(tracks), fetched_at):
+                    if not self.client.library_changed(tracks, fetched_at):
                         return
                     tracks = self.client.fetch_all_tracks()
                 except Exception:
@@ -556,6 +556,13 @@ class JellyfinClientLite(App):
         if not tracks:
             return
         self.all_tracks = tracks
+        if self._halted:
+            # Angehalten, weil die alten IDs nicht mehr ladbar waren: mit der
+            # neuen Liste gleich weiterspielen
+            self._reshuffle(tracks)
+            self._play_track(0)
+            self.notify(t("Bibliothek aktualisiert: {n} Titel", n=len(tracks)))
+            return
         if self.current_index < 0:
             self._reshuffle(tracks)  # es läuft noch nichts (Autoplay aus)
             self.notify(t("Bibliothek aktualisiert: {n} Titel", n=len(tracks)))
@@ -740,6 +747,23 @@ class JellyfinClientLite(App):
                 n=MAX_FAILURES,
             )
         )
+        # Vielleicht hat der Server die Bibliothek neu eingelesen und die
+        # Titel haben neue IDs - dann hilft nur die neue Liste.
+        if not self._loading:
+            self._loading = True
+            self.run_worker(self._recheck_library, thread=True, exit_on_error=False)
+
+    def _recheck_library(self) -> None:
+        try:
+            cached = self.client.load_cache()
+            if not cached or not self.client.library_changed(*cached):
+                return
+            tracks = self.client.fetch_all_tracks()
+        except Exception:
+            return  # Server ganz weg -> bleibt angehalten, Leertaste versucht es neu
+        finally:
+            self._loading = False
+        self.call_from_thread(self._on_library_updated, tracks)
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         """Klick (oder Enter) auf einen Titel spielt ihn ab."""

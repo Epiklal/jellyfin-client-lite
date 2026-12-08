@@ -94,7 +94,7 @@ class FakeClient:
     def fetch_all_tracks(self):
         return self.tracks
 
-    def library_changed(self, count, fetched_at):
+    def library_changed(self, tracks, fetched_at):
         return False
 
     def stream_headers(self):
@@ -619,3 +619,51 @@ def test_duration_falls_back_to_the_library(tmp_path):
         assert read_json(path)["duration"] == 180.0
 
     run_app(scenario, now_playing=NowPlayingFile(path))
+
+
+class RescannedClient(FakeClient):
+    """Server hat die Bibliothek neu eingelesen: alle Titel haben neue IDs."""
+
+    def __init__(self, tracks, rescanned):
+        super().__init__(tracks)
+        self.rescanned = rescanned
+
+    def load_cache(self):
+        return (self.tracks, "2026-01-01T00:00:00Z")
+
+    def library_changed(self, tracks, fetched_at):
+        return tracks is self.tracks  # nur die alte Liste ist veraltet
+
+    def fetch_all_tracks(self):
+        return self.rescanned
+
+
+def test_halt_reloads_a_rescanned_library_and_plays_on():
+    rescanned = [track("new-" + t.id, t.title, t.album, t.track_no) for t in TRACKS]
+    client = RescannedClient(TRACKS, rescanned)
+    client.library_changed = lambda tracks, since: False  # Start: Cache gilt als aktuell
+
+    async def scenario(app, pilot):
+        app._play_track(0)
+        client.library_changed = RescannedClient.library_changed.__get__(client)
+        app._halt()
+        assert app._halted
+        for _ in range(200):
+            if not app._halted:
+                break
+            await pilot.pause(0.01)
+        assert not app._halted
+        assert {t.id for t in app.queue} == {t.id for t in rescanned}
+        assert app.player.loaded[-1] == client.stream_url(app.queue[0].id)
+
+    run_app(scenario, client=client)
+
+
+def test_halt_stays_halted_when_the_library_is_unchanged():
+    async def scenario(app, pilot):
+        app._play_track(0)
+        app._halt()
+        await pilot.pause(0.05)
+        assert app._halted
+
+    run_app(scenario)
