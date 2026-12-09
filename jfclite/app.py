@@ -684,7 +684,9 @@ class JellyfinClientLite(App):
             return
         if self.current_index + 1 >= len(self.queue):
             # Bibliothek durch - neu mischen statt zu stoppen (Endlos-Zufallswiedergabe)
-            self._reshuffle(self.all_tracks if self.search_active else self.queue)
+            # Aus der ganzen Bibliothek, nicht aus der Queue: die kann Suchtreffer
+            # oder einen inzwischen gelöschten laufenden Titel enthalten
+            self._reshuffle(self.all_tracks)
         self._play_track(self.current_index + 1)
 
     def _play_prev(self) -> None:
@@ -834,7 +836,7 @@ class JellyfinClientLite(App):
             # Laden ist vermutlich fehlgeschlagen -> erneut versuchen
             self._start_loading()
             return
-        self._reshuffle(self.all_tracks if self.search_active else self.queue, shuffle=True)
+        self._reshuffle(self.all_tracks, shuffle=True)
         self._play_next()
 
     @property
@@ -1045,7 +1047,10 @@ class JellyfinClientLite(App):
         # Eine noch ausstehende Suche überschriebe sonst gleich die Album-Ansicht
         if self._search_timer is not None:
             self._search_timer.stop()
-        hits = album_tracks(self.all_tracks, track) or [track]
+        # Der markierte Titel kann in all_tracks fehlen (auf dem Server gelöscht
+        # oder neue ID, läuft aber noch) - er gehört trotzdem in sein Album
+        others = [hit for hit in self.all_tracks if hit.id != track.id]
+        hits = album_tracks(others + [track], track)
         self._album_name = track.album
         self._fill_table(hits)
         table.move_cursor(row=next(i for i, hit in enumerate(hits) if hit.id == track.id))

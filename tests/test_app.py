@@ -667,3 +667,39 @@ def test_halt_stays_halted_when_the_library_is_unchanged():
         assert app._halted
 
     run_app(scenario)
+
+
+def test_album_key_on_a_track_deleted_on_the_server():
+    # Der laufende Titel bekam auf dem Server eine neue ID; die neue Liste kennt
+    # ihn nur noch als "a2-neu", er selbst bleibt aber vorne in der Queue stehen
+    updated = [track("a2-neu", "Zwei", "Album A", 2)] + [t for t in TRACKS if t.id != "a2"]
+
+    async def scenario(app, pilot):
+        app._play_track(app.queue.index(next(t for t in app.queue if t.id == "a2")))
+        app._on_library_updated(updated)
+        await pilot.pause()
+        assert app.queue[0].id == "a2"
+        table_of(app).move_cursor(row=0)
+        await pilot.press("a")
+        await pilot.pause()
+        assert app._album_name == "Album A"
+        assert app.shown[table_of(app).cursor_row].id == "a2"
+
+    run_app(scenario)
+
+
+def test_deleted_track_leaves_the_rotation_after_a_reshuffle():
+    remaining = [t for t in TRACKS if t.id != "a2"]
+
+    async def scenario(app, pilot):
+        app._play_track(app.queue.index(next(t for t in app.queue if t.id == "a2")))
+        app._on_library_updated(remaining)
+        await pilot.pause()
+        assert app.queue[0].id == "a2"  # läuft noch weiter
+        app.current_index = len(app.queue) - 1
+        app._play_next()  # Ende der Queue -> neu mischen
+        assert "a2" not in [t.id for t in app.queue]
+        app.action_reshuffle()
+        assert "a2" not in [t.id for t in app.queue]
+
+    run_app(scenario)
