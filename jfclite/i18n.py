@@ -56,6 +56,7 @@ EN = {
     "Songtext anzeigen": "Show lyrics",
     "Aktuellen Titel in Discord teilen": "Share current track on Discord",
     "Wiedergabe an Jellyfin melden": "Report playback to Jellyfin",
+    "In der Taskleiste anzeigen (Panel-Widget)": "Show in the taskbar (panel widget)",
     "Beim Start: Reihenfolge": "Order at startup",
     "Sprache": "Language",
     "Speichern": "Save",
@@ -240,4 +241,18 @@ EN = {
     ),
     "Anmeldung bei Jellyfin fehlgeschlagen: {error}": "Logging in to Jellyfin failed: {error}",
     "\nBeendet.": "\nQuit.",
+    # Songtext-Fenster (lyrics_window.py)
+    "Für das Songtext-Fenster wird PySide6 gebraucht "
+    "(Debian/Ubuntu: sudo apt install python3-pyside6.qtwidgets).": (
+        "The lyrics window needs PySide6 "
+        "(Debian/Ubuntu: sudo apt install python3-pyside6.qtwidgets)."
+    ),
+    "jellyfin-client-lite läuft gerade nicht": "jellyfin-client-lite is not running",
+    "Player starten": "Start player",
+    "Startet ...": "Starting ...",
+    "Zurück": "Previous",
+    "Weiter": "Next",
+    "Pause": "Pause",
+    "Abspielen": "Play",
+    "Immer im Vordergrund": "Always on top",
 }

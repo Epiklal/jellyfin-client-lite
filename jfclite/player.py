@@ -289,6 +289,12 @@ class MPVPlayer:
         raise RuntimeError(t("Keine Verbindung zu mpv, Details stehen in {path}", path=self.LOG_PATH))
 
     @property
+    def pid(self) -> int:
+        """Prozess-ID von mpv - darüber findet das Panel-Widget dessen
+        MPRIS-Eintrag (Vorspulen, Weiter/Zurück)."""
+        return self._proc.pid
+
+    @property
     def alive(self) -> bool:
         """False, sobald mpv beendet ist - abgestürzt oder von außen gekillt."""
         return self._proc.poll() is None

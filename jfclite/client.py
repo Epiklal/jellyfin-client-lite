@@ -26,6 +26,9 @@ DEVICE_ID = f"{NAME}-{uuid.uuid4().hex[:12]}"
 DEVICE_NAME = NAME
 CLIENT_NAME = NAME
 CLIENT_VERSION = __version__
+# So viele zufällige Titel aus dem Cache prüft library_changed() darauf, ob es
+# sie auf dem Server noch gibt.
+ID_SAMPLE_SIZE = 5
 
 
 def _auth_header(token: Optional[str] = None) -> str:
@@ -274,14 +277,18 @@ class JellyfinClient:
         except OSError:
             pass  # ohne Cache geht es auch, dann eben beim nächsten Start langsamer
 
-    def library_changed(self, cached_count: int, since: str) -> bool:
-        """Zwei billige Zähl-Abfragen (je ~20-40 ms) statt die ganze Bibliothek
+    def library_changed(self, cached: List[Track], since: str) -> bool:
+        """Drei billige Zähl-Abfragen (je ~20-40 ms) statt die ganze Bibliothek
         neu zu laden: andere Anzahl = Titel gelöscht/hinzugefügt, Titel mit
-        neuerem Speicherdatum = hinzugefügt oder Metadaten geändert."""
-        return (
-            self._count_tracks() != cached_count
-            or self._count_tracks(MinDateLastSaved=since) > 0
-        )
+        neuerem Speicherdatum = hinzugefügt oder Metadaten geändert, gecachte
+        IDs fehlen = Bibliothek neu eingelesen. Das Letzte passiert z.B., wenn
+        der Server umzieht und die Pfade sich ändern: Jellyfin vergibt dann
+        allen Titeln neue IDs, Anzahl und Speicherdatum bleiben aber gleich -
+        und jeder Titel aus dem Cache liefert 404."""
+        if self._count_tracks() != len(cached) or self._count_tracks(MinDateLastSaved=since) > 0:
+            return True
+        sample = random.sample(cached, min(ID_SAMPLE_SIZE, len(cached)))
+        return bool(sample) and self._count_tracks(Ids=",".join(t.id for t in sample)) < len(sample)
 
     def _count_tracks(self, **filters: str) -> int:
         resp = self._session.get(
@@ -299,12 +306,12 @@ class JellyfinClient:
         resp.raise_for_status()
         return resp.json().get("TotalRecordCount", 0)
 
-    def fetch_cover(self, item_id: str) -> Optional[bytes]:
+    def fetch_cover(self, item_id: str, size: int = 96) -> Optional[bytes]:
         """Kleines Cover (Album oder Titel), None wenn es keins gibt. Der Token
         geht als Header mit, nicht in der Adresse."""
         resp = self._session.get(
             f"{self.server_url}/Items/{item_id}/Images/Primary",
-            params={"maxWidth": 96, "maxHeight": 96, "quality": 80},
+            params={"maxWidth": size, "maxHeight": size, "quality": 80},
             timeout=10,
         )
         if resp.status_code == 404:

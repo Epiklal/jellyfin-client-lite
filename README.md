@@ -167,7 +167,8 @@ Press `s` in the player, or edit the config:
 "start_mode": "shuffle",
 "show_cover": true,
 "show_lyrics": true,
-"report_playback": true
+"report_playback": true,
+"taskbar_lyrics": true
 ```
 
 - `language`: `"auto"` (system language), `"en"` or `"de"`. Applies from the
@@ -182,6 +183,9 @@ Press `s` in the player, or edit the config:
   Jellyfin*). That's a small request when a track starts, ends, is paused or
   seeked, and every 10 seconds in between. Turn it off if you don't want your
   listening in the server's history and statistics.
+- `taskbar_lyrics` (Linux): feed the [KDE panel widget](#lyrics-in-the-kde-panel)
+  (track, position, lyrics, cover). Works even with the lyrics panel in the
+  player hidden. Off = nothing is written.
 - `start_mode`: `"shuffle"` or `"sorted"` (by artist, album, track number) for
   the order the list has at startup. `r` always reshuffles. Shuffling spreads
   each artist across the whole list, so they don't come up several times in a
@@ -233,6 +237,45 @@ On Linux, `playerctl -l` should list `mpv` while the player is running. If not,
 check `~/.local/state/jellyfin-client-lite/mpv.log`: every start adds a few
 lines there, including whether the plugin was found.
 On Windows the logs are in `%LOCALAPPDATA%\jellyfin-client-lite\logs`.
+
+## Lyrics in the KDE panel
+
+On KDE Plasma 6 a small widget shows the current lyric line right in the
+panel (taskbar), each new line gliding in from below, with a thin bar below it showing
+how far the song is. Without synced lyrics it shows `♪ title – artist`
+instead, and it disappears when the player isn't running.
+
+A click opens a window with the whole lyrics on top (the current line
+highlighted, gliding along in the middle; click a line to jump there) and
+below them the cover, title, artist and album, a seek bar and
+previous / play-pause / next. A middle
+click on the widget is play / pause.
+
+The `.deb` installs the widget. Right-click the panel → *Add Widgets…* →
+search for **Jellyfin Client Lite – Lyrics** and drag it onto the panel.
+Without the `.deb`:
+
+```sh
+kpackagetool6 -t Plasma/Applet -i plasmoid      # update: -u instead of -i
+```
+
+Right-click the widget → *Configure…* for its width, the progress bar, bold
+text and whether to dim it while paused.
+
+How it works: the player writes into `$XDG_RUNTIME_DIR/jellyfin-client-lite/`
+(removed again on quit), and the widget reads from there, so any other panel
+or bar (waybar, polybar, a GNOME extension, ...) can use it too:
+
+- `now-playing.json`: title, artist, album, current line, position, duration,
+  paused, the PIDs of the player and of its mpv. Rewritten once a second while
+  playing; `updated` says when, so a widget can keep counting in between.
+  The player's PID tells a stale file after a crash apart.
+- `lyrics.json`: all lines of the current track with their start times.
+- `cover-<id>.jpg`: the cover, 256 px.
+
+Seeking, skipping and pausing go through MPRIS (needs `mpv-mpris`), sent to
+the player's own mpv (found by its PID), never to another mpv that happens to
+run.
 
 ## Discord
 

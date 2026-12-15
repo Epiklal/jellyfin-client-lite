@@ -248,10 +248,12 @@ def main() -> None:
         )
 
     from jfclite.reporting import PlaybackReporter
+    from jfclite import nowplaying
 
     app = JellyfinClientLite(
         client,
         presence=presence,
+        now_playing=nowplaying.NowPlayingFile() if nowplaying.supported() else None,
         config=config,
         save_config=lambda: save_config(config_path, config),
         reporter=PlaybackReporter(client),

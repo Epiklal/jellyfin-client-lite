@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Jellyfin Client Lite Lyrics
+Name[de]=Jellyfin Client Lite Songtext
+GenericName=Lyrics and Controls
+GenericName[de]=Songtext und Steuerung
+Comment=Lyrics, cover and controls for the running Jellyfin Client Lite
+Comment[de]=Songtext, Cover und Steuerung für den laufenden Jellyfin Client Lite
+Exec=jellyfin-client-lite-lyrics
+Icon=jellyfin-client-lite
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=lyrics;songtext;jellyfin;music;
+StartupNotify=true

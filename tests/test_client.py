@@ -566,3 +566,63 @@ def test_shuffled_with_only_one_artist_keeps_everything():
 def test_shuffled_order_differs_between_runs():
     tracks = [track(str(i), artist=f"a{i % 4}") for i in range(40)]
     assert len({tuple(t.id for t in shuffled(tracks)) for _ in range(5)}) > 1
+
+
+class CountingSession(FakeSession):
+    """Zählt Titel wie Jellyfin: nach Ids, Speicherdatum oder alle."""
+
+    def __init__(self, server_ids, total=None, newer=0):
+        super().__init__()
+        self.server_ids = set(server_ids)
+        self.total = len(self.server_ids) if total is None else total
+        self.newer = newer
+
+    def get(self, url, **kwargs):
+        self.calls.append(("GET", url[len(SERVER):], kwargs, None))
+        params = kwargs["params"]
+        if "Ids" in params:
+            count = len(set(params["Ids"].split(",")) & self.server_ids)
+        elif "MinDateLastSaved" in params:
+            count = self.newer
+        else:
+            count = self.total
+        return FakeResponse(200, {"TotalRecordCount": count})
+
+
+def counting_client(session):
+    client, _ = logged_in_client()
+    client._session = session
+    return client
+
+
+CACHED = [track(str(i)) for i in range(20)]
+
+
+def test_unchanged_library_is_not_reloaded():
+    client = counting_client(CountingSession([t.id for t in CACHED]))
+    assert not client.library_changed(CACHED, "2026-01-01")
+
+
+def test_other_count_means_changed():
+    client = counting_client(CountingSession([t.id for t in CACHED], total=21))
+    assert client.library_changed(CACHED, "2026-01-01")
+
+
+def test_newer_tracks_mean_changed():
+    client = counting_client(CountingSession([t.id for t in CACHED], newer=1))
+    assert client.library_changed(CACHED, "2026-01-01")
+
+
+def test_rescanned_library_with_new_ids_means_changed():
+    # Server umgezogen: gleiche Anzahl, alte Speicherdaten, aber neue IDs
+    session = CountingSession(["new-" + t.id for t in CACHED], total=len(CACHED))
+    client = counting_client(session)
+    assert client.library_changed(CACHED, "2026-01-01")
+    ids = session.calls[-1][2]["params"]["Ids"].split(",")
+    assert len(ids) == client_module.ID_SAMPLE_SIZE
+
+
+def test_empty_cache_checks_no_ids():
+    session = CountingSession([])
+    assert not counting_client(session).library_changed([], "2026-01-01")
+    assert all("Ids" not in c[2]["params"] for c in session.calls)

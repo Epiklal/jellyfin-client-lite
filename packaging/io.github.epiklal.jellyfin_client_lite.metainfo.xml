@@ -35,6 +35,8 @@
       <li xml:lang="de">Meldet dem Server, was läuft – Wiedergabezahlen und Statistik bleiben aktuell</li>
       <li>Optionally shows what you are listening to in Discord</li>
       <li xml:lang="de">Zeigt auf Wunsch in Discord an, was du hörst</li>
+      <li>KDE Plasma panel widget with the current lyric line, progress and controls</li>
+      <li xml:lang="de">KDE-Plasma-Widget für die Taskleiste mit Songtextzeile, Fortschritt und Steuerung</li>
     </ul>
   </description>
 
@@ -71,6 +73,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.3.6" date="2026-12-01">
+      <description>
+        <p>New KDE Plasma panel widget: the current lyric line glides along in the taskbar with a progress bar below it, and a click opens a window with the whole lyrics, cover, seek bar and controls.</p>
+      </description>
+    </release>
     <release version="0.3.3" date="2026-11-12">
       <description>
         <p>Reports playback to the Jellyfin server, installs an APT source for automatic updates, and is now licensed under Apache-2.0.</p>
