@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -80,3 +82,10 @@ def test_pid_alive():
     assert not lw.pid_alive(None)
     assert not lw.pid_alive(0)
     assert not lw.pid_alive("x")
+
+
+def test_pid_alive_after_exit():
+    # beendeter Prozess gilt als weg (unter Windows ohne Strg+C an uns selbst)
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    assert proc.wait(timeout=30) == 0
+    assert not lw.pid_alive(proc.pid)
