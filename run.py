@@ -248,6 +248,7 @@ def main() -> None:
         )
 
     from jfclite.reporting import PlaybackReporter
+    from jfclite.remote import RemoteReceiver
     from jfclite import nowplaying
 
     app = JellyfinClientLite(
@@ -257,6 +258,7 @@ def main() -> None:
         config=config,
         save_config=lambda: save_config(config_path, config),
         reporter=PlaybackReporter(client),
+        remote=RemoteReceiver(client),
     )
     try:
         app.run()

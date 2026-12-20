@@ -22,6 +22,7 @@ class RecordingClient:
 
     def __init__(self):
         self.calls = []
+        self.volumes = []  # Lautstärke-Angaben je Meldung (playing/progress)
         self.fail = False
         self.changed = threading.Condition()
 
@@ -32,11 +33,13 @@ class RecordingClient:
         if self.fail:
             raise requests.ConnectionError("Server weg")
 
-    def report_playing(self, track_id, position, paused, session_id):
+    def report_playing(self, track_id, position, paused, session_id, **volume):
         self._record("playing", track_id, round(position), paused, session_id)
+        self.volumes.append(volume)
 
-    def report_progress(self, track_id, position, paused, session_id, event="timeupdate"):
+    def report_progress(self, track_id, position, paused, session_id, event="timeupdate", **volume):
         self._record("progress", track_id, round(position), paused, session_id, event)
+        self.volumes.append(volume)
 
     def report_stopped(self, track_id, position, session_id):
         self._record("stopped", track_id, round(position), session_id)
@@ -194,4 +197,31 @@ def test_failed_stop_does_not_block_the_next_track():
     reporter.update("t2", 30.0, False)
     calls = client.wait_for(3)
     assert calls[2][:2] == ("playing", "t2")
+    reporter.close()
+
+
+def test_volume_goes_along_and_changes_are_reported_at_once():
+    # Andere Geräte zeigen beim Fernsteuern die Lautstärke aus diesen Meldungen
+    reporter, client, clock = make()
+    reporter.update("t1", 0.0, False, volume=80.0)
+    client.wait_for(1)
+    assert client.volumes[0] == {"volume": 80.0, "muted": False}
+    clock.now += 1
+    reporter.update("t1", 1.0, False, volume=80.4)  # gleiche ganze Prozent: nichts
+    settle()
+    assert len(client.calls) == 1
+    reporter.update("t1", 1.0, False, volume=55.0)
+    calls = client.wait_for(2)
+    assert calls[1][5] == "volumechange" and client.volumes[1] == {"volume": 55.0, "muted": False}
+    reporter.update("t1", 1.0, False, volume=55.0, muted=True)
+    calls = client.wait_for(3)
+    assert calls[2][5] == "volumechange" and client.volumes[2]["muted"] is True
+    reporter.close()
+
+
+def test_without_volume_nothing_about_it_is_sent():
+    reporter, client, clock = make()
+    reporter.update("t1", 0.0, False)
+    client.wait_for(1)
+    assert client.volumes == [{}]
     reporter.close()

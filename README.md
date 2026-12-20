@@ -32,6 +32,9 @@ interface plus ~70 MB for mpv, and about 0.3 % of one CPU core while playing.
   server (synced lyrics highlight the current line); both can be switched off
 - search (`/`) across title, artist and album, and a settings dialog (`s`)
 - jump to the album of the selected track (`a`), in track order
+- [remote control](#remote-control): play on another device of your account,
+  move what's playing from one device to another, or let other devices
+  control this one
 
 What it doesn't do: browsing albums or playlists. That's on purpose, there
 are bigger clients for that.
@@ -168,7 +171,8 @@ Press `s` in the player, or edit the config:
 "show_cover": true,
 "show_lyrics": true,
 "report_playback": true,
-"taskbar_lyrics": true
+"taskbar_lyrics": true,
+"remote_control": true
 ```
 
 - `language`: `"auto"` (system language), `"en"` or `"de"`. Applies from the
@@ -186,6 +190,8 @@ Press `s` in the player, or edit the config:
 - `taskbar_lyrics` (Linux): feed the [KDE panel widget](#lyrics-in-the-kde-panel)
   (track, position, lyrics, cover). Works even with the lyrics panel in the
   player hidden. Off = nothing is written.
+- `remote_control`: let other devices control this player (*Allow remote
+  control from other devices*). See [Remote control](#remote-control).
 - `start_mode`: `"shuffle"` or `"sorted"` (by artist, album, track number) for
   the order the list has at startup. `r` always reshuffles. Shuffling spreads
   each artist across the whole list, so they don't come up several times in a
@@ -212,6 +218,7 @@ current track.
 | `l` | show / hide lyrics |
 | `c` | show / hide cover |
 | `s` | settings |
+| `g` | devices: control another device ([Remote control](#remote-control)) |
 | `?` / `F1` | show all keys |
 | `+` / `-` | volume (`=` works too) |
 | `↑` `↓` `Enter` | pick a track from the list |
@@ -220,6 +227,31 @@ current track.
 The footer only lists the most important keys, `?` shows all of them.
 Everything at the bottom is clickable as well, including the key hints in
 the footer. The volume is remembered for the next start.
+
+## Remote control
+
+Press `g` or click *Device: here* at the bottom. The list shows your other
+devices that are online right now: other PCs running this player, the phone
+app, and any other Jellyfin app logged in to your account that accepts remote
+control.
+
+- `Enter` controls the selected device. The player then shows what plays
+  there, and `Space`, `n` / `p`, the arrow keys, the volume and the timeline
+  act on that device. Picking a track from the list plays it there, followed
+  by the tracks below it. Pick *This PC* to control this player again.
+- `t` moves the playback: the current track continues on the selected device
+  at the same position and stops where it was playing before. Works in every
+  direction, also from another device to *This PC*.
+
+The other way round, other devices can start tracks here, skip, pause, seek
+and change the volume. To stop that, turn off *Allow remote control from other
+devices* in the settings.
+
+The list only knows what a device is playing if that device reports it to the
+server (*Report playback to Jellyfin* in this player). The player asks the
+server every 2 seconds while you control another device or have the list
+open; when a device is missing three times in a row, the player says so and
+switches back to *This PC*.
 
 ## Media keys and the desktop widget
 
@@ -331,6 +363,11 @@ address. Problems end up in `~/.local/state/jellyfin-client-lite/discord.log`.
   VPN.
 - With `http://` in `server_url`, your password or token goes over the network
   in plain text. Fine on your own wired network, less so on shared wifi.
+- With remote control on, every app logged in to your Jellyfin account can
+  start, pause and skip tracks here and change the volume (and an admin can
+  send it commands from the dashboard). If others use the same account, turn
+  it off in the settings. Messages sent to the player show up as plain text,
+  so they can't change the terminal either.
 
 ## Transparent background
 

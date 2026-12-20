@@ -3,11 +3,11 @@
 import asyncio
 
 import pytest
-from textual.widgets import Button, Input, Select, Switch
+from textual.widgets import Button, Input, Select, Static, Switch
 
 from jfclite import app as app_module
-from jfclite.app import JellyfinClientLite, SettingsScreen, TrackTable
-from jfclite.client import Track
+from jfclite.app import DevicesScreen, JellyfinClientLite, SettingsScreen, TrackTable
+from jfclite.client import RemoteSession, Track
 from jfclite.nowplaying import NowPlayingFile
 
 
@@ -34,6 +34,7 @@ class FakePlayer:
     position = 0.0
     duration = 0.0
     volume = 100.0
+    muted = False
 
     def __init__(self, *args, **kwargs):
         self.loaded = []
@@ -73,7 +74,7 @@ class FakeReporter:
         self.stops = 0
         self.closed = False
 
-    def update(self, track_id, position, paused):
+    def update(self, track_id, position, paused, volume=None, muted=False):
         self.updates.append((track_id, paused))
 
     def stop(self):
@@ -118,14 +119,15 @@ def fake_player(monkeypatch):
 
 def run_app(
     scenario, tracks=TRACKS, config=None, save_config=None, size=(80, 24), presence=None,
-    reporter=None, now_playing=None, client=None,
+    reporter=None, now_playing=None, client=None, remote=None,
 ):
     """Startet die App headless, wartet auf die Bibliothek und führt `scenario` aus."""
 
     async def main():
         settings = {"autoplay": False, "start_mode": "sorted", **(config or {})}
         app = JellyfinClientLite(
-            client or FakeClient(tracks), presence, settings, save_config, reporter, now_playing
+            client or FakeClient(tracks), presence, settings, save_config, reporter, now_playing,
+            remote=remote,
         )
         async with app.run_test(size=size) as pilot:
             for _ in range(200):
@@ -785,3 +787,474 @@ def test_unchanged_volume_does_not_rewrite_the_config():
 
     run_app(scenario, save_config=lambda: saved.append(True))
     assert saved == []
+
+
+# --- Fernsteuerung: andere Geräte steuern diesen Player -----------------------
+
+
+class RecordingPlayer(FakePlayer):
+    """Merkt sich die Steuerbefehle an mpv."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.calls = []
+
+    def play_pause(self, pause=None):
+        self.calls.append(("pause", pause))
+        if pause is not None:
+            self.is_paused = pause
+
+    def seek(self, seconds, relative=True):
+        self.calls.append(("seek", seconds, relative))
+
+    def set_volume(self, percent):
+        self.calls.append(("volume", percent))
+
+    def change_volume(self, delta):
+        self.calls.append(("change_volume", delta))
+
+    def set_mute(self, mute=None):
+        self.calls.append(("mute", mute))
+
+
+class FakeRemote:
+    def __init__(self):
+        self.handler = None
+        self.events = []
+        self.running = False
+
+    def start(self, handler):
+        self.handler = handler
+        self.running = True
+        self.events.append("start")
+
+    def stop(self, wait=True):
+        self.running = False
+        self.events.append(f"stop wait={wait}")
+
+    async def send(self, kind, data):
+        """Wie in echt aus dem Thread der Verbindung (call_from_thread verlangt das)."""
+        await asyncio.to_thread(self.handler, kind, data)
+
+    def close(self):
+        self.events.append("close")
+
+
+def record_notes(app):
+    notes = []
+    app.notify = lambda message, **kwargs: notes.append(str(message))
+    return notes
+
+
+def loaded_ids(app):
+    return [url.rsplit("/", 1)[1] for url in app.player.loaded]
+
+
+@pytest.fixture
+def recording_player(monkeypatch):
+    monkeypatch.setattr(app_module, "MPVPlayer", RecordingPlayer)
+
+
+def test_receiver_starts_with_the_app_and_closes_on_exit():
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        assert remote.events == ["start"]
+
+    run_app(scenario, remote=remote)
+    assert remote.events[-1] == "close"
+
+
+def test_remote_control_can_be_switched_off():
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        assert "start" not in remote.events  # in der Config aus: gar nicht erst verbinden
+        await pilot.press("s")
+        await pilot.pause()
+        switch = app.screen.query_one("#set-remote", Switch)
+        assert switch.value is False
+        switch.value = True
+        app.screen.query_one("#save", Button).press()
+        await pilot.pause()
+        assert app.config["remote_control"] is True
+        assert remote.events == ["start"]
+        app.config["remote_control"] = False
+        app._apply_remote_setting()
+        # Ausschalten darf die Oberfläche nicht aufhalten
+        assert remote.events == ["start", "stop wait=False"]
+
+    run_app(scenario, remote=remote, config={"remote_control": False})
+
+
+@pytest.mark.parametrize("label", ["Sortiert (Interpret, Album)", "Sorted (artist, album)"])
+def test_settings_with_every_switch_fit_into_80x24(monkeypatch, label, tmp_path):
+    monkeypatch.setattr(app_module, "START_MODES", [(label, "sorted"), ("Shuffle", "shuffle")])
+
+    async def scenario(app, pilot):
+        await pilot.press("s")
+        await pilot.pause()
+        screen = app.screen
+        assert screen.query_one("#set-remote", Switch)
+        assert screen.max_scroll_y == 0
+        assert screen.query_one("#settings").region.bottom <= 24
+        for widget in screen.query("Switch, Select, Button"):
+            assert widget.region.height > 0 and widget.region.bottom <= 24, widget.id
+
+    run_app(
+        scenario, presence=FakePresence(), now_playing=NowPlayingFile(tmp_path / "np.json"),
+        remote=FakeRemote(),
+    )
+
+
+@pytest.mark.parametrize("size", [(80, 24), (100, 40)])
+def test_settings_keep_the_gaps_when_there_is_room(size, tmp_path):
+    async def scenario(app, pilot):
+        await pilot.press("s")
+        await pilot.pause()
+        await pilot.pause()
+        screen = app.screen
+        assert screen.query_one("#settings").has_class("dense") == (size[1] < 30)
+        assert screen.max_scroll_y == 0
+        rows = [row.region.y for row in screen.query(".switch-row")]
+        gaps = {b - a for a, b in zip(rows, rows[1:])}
+        assert gaps == ({1} if size[1] < 30 else {2})
+
+    run_app(
+        scenario, size=size, presence=FakePresence(),
+        now_playing=NowPlayingFile(tmp_path / "np.json"), remote=FakeRemote(),
+    )
+
+
+def test_play_command_plays_the_sent_tracks(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await remote.send("Play", {"ItemIds": ["a3", "a1", "b1"], "StartIndex": 1, "PlayCommand": "PlayNow"})
+        await pilot.pause()
+        assert [t.id for t in app.queue] == ["a3", "a1", "b1"]
+        assert app.current_index == 1 and loaded_ids(app) == ["a1"]
+        assert shown_ids(app) == ["a3", "a1", "b1"]
+        assert "anderen Gerät" in str(table_of(app).border_title)
+        # Pausiert gewesen? Ein Abspielbefehl spielt trotzdem
+        assert ("pause", False) in app.player.calls
+
+    run_app(scenario, remote=remote)
+
+
+def test_play_command_with_position_waits_for_the_track(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await remote.send("Play", {"ItemIds": ["a2"], "StartPositionTicks": 615_000_000})
+        await pilot.pause()
+        player = app.player
+        player.duration = 180.0
+        player.get_property = lambda name: "http://jelly.test/a2" if name == "path" else None
+        await pilot.pause(0.3)
+        assert ("seek", 61.5, False) in player.calls
+        # erst pausiert laden, nach dem Sprung weiter
+        pauses = [c for c in player.calls if c[0] == "pause"]
+        assert pauses[0] == ("pause", True) and pauses[-1] == ("pause", False)
+
+    run_app(scenario, remote=remote)
+
+
+class FetchingClient(FakeClient):
+    def __init__(self, tracks):
+        super().__init__(tracks)
+        self.fetched = []
+
+    def fetch_tracks(self, ids):
+        self.fetched.append(ids)
+        return {"neu": track("neu", "Neu", "Album N")} if "neu" in ids else {}
+
+
+def test_unknown_tracks_are_fetched_from_the_server(recording_player):
+    remote = FakeRemote()
+    client = FetchingClient(TRACKS)
+
+    async def scenario(app, pilot):
+        # "weg" gibt es nicht (z.B. kein Audio): es geht ab dem nächsten los
+        await remote.send("Play", {"ItemIds": ["a1", "weg", "neu"], "StartIndex": 1})
+        for _ in range(50):
+            await pilot.pause(0.02)
+            if app.player.loaded:
+                break
+        assert client.fetched == [["weg", "neu"]]
+        assert [t.id for t in app.queue] == ["a1", "neu"]
+        assert loaded_ids(app) == ["neu"]
+
+    run_app(scenario, remote=remote, client=client)
+
+
+def test_play_next_moves_tracks_behind_the_current_one(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await select_row(app, pilot, "a1")
+        await pilot.press("space")  # sortiert: x1 b1 a1 a2 a3, spielt a1
+        await pilot.pause()
+        await remote.send("Play", {"ItemIds": ["x1", "a1", "x1"], "PlayCommand": "PlayNext"})
+        await pilot.pause()
+        assert [t.id for t in app.queue] == ["b1", "a1", "x1", "a2", "a3"]
+        assert app.queue[app.current_index].id == "a1"
+        assert shown_ids(app) == [t.id for t in app.queue]  # Tabelle ohne Doppelte
+        await remote.send("Play", {"ItemIds": ["a2"], "PlayCommand": "PlayLast"})
+        await pilot.pause()
+        assert [t.id for t in app.queue] == ["b1", "a1", "x1", "a3", "a2"]
+
+    run_app(scenario, remote=remote)
+
+
+def test_playstate_commands(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await pilot.press("space")
+        await pilot.pause()
+        player = app.player
+        await remote.send("Playstate", {"Command": "Pause"})
+        await pilot.pause()
+        assert player.calls[-1] == ("pause", True)
+        await remote.send("Playstate", {"Command": "Unpause"})
+        await pilot.pause()
+        assert player.calls[-1] == ("pause", None)  # war pausiert -> umschalten
+        player.is_paused = False
+        await remote.send("Playstate", {"Command": "Unpause"})  # läuft schon: nichts tun
+        await remote.send("Playstate", {"Command": "Seek", "SeekPositionTicks": 900_000_000})
+        await pilot.pause()
+        assert player.calls[-1] == ("seek", 90.0, False)
+        await remote.send("Playstate", {"Command": "NextTrack"})
+        await pilot.pause()
+        assert app.current_index == 1
+        await remote.send("Playstate", {"Command": "PreviousTrack"})
+        await remote.send("Playstate", {"Command": "FastForward"})
+        await pilot.pause()
+        assert app.current_index == 0 and player.calls[-1] == ("seek", 10, True)
+
+    run_app(scenario, remote=remote)
+
+
+def test_volume_mute_and_messages(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        player = app.player
+        notes = []
+        app.notify = lambda message, **kwargs: notes.append(str(message) + str(kwargs.get("title")))
+        await remote.send("GeneralCommand", {"Name": "SetVolume", "Arguments": {"Volume": "42"}})
+        await remote.send("GeneralCommand", {"Name": "SetVolume", "Arguments": {"Volume": "laut"}})
+        await remote.send("GeneralCommand", {"Name": "VolumeDown", "Arguments": {}})
+        await remote.send("GeneralCommand", {"Name": "ToggleMute", "Arguments": {}})
+        await remote.send("GeneralCommand", {"Name": "Mute"})
+        await remote.send(
+            "GeneralCommand",
+            {"Name": "DisplayMessage", "Arguments": {"Header": "[b]Hi", "Text": "Hallo\x1b]52;", "TimeoutMs": "3000"}},
+        )
+        await pilot.pause()
+        assert [c for c in player.calls if c[0] != "pause"] == [
+            ("volume", 42), ("change_volume", -5), ("mute", None), ("mute", True),
+        ]
+        assert notes and "Hallo" in notes[-1] and "\x1b" not in notes[-1]
+        assert "\\[b]" in notes[-1] or "[b]" not in notes[-1]  # kein Markup vom anderen Gerät
+
+    run_app(scenario, remote=remote)
+
+
+# --- Fernsteuerung: dieser Player steuert ein anderes Gerät -------------------
+
+
+class ControllingClient(FakeClient):
+    def __init__(self, tracks, sessions):
+        super().__init__(tracks)
+        self.sessions = sessions
+        self.sent = []
+
+    def remote_sessions(self):
+        return [RemoteSession(**vars(s)) for s in self.sessions]
+
+    def send_play(self, session_id, item_ids, start_index=0, position=0.0, command="PlayNow"):
+        self.sent.append(("play", session_id, list(item_ids), position))
+
+    def send_playstate(self, session_id, command, position=None):
+        self.sent.append(("state", session_id, command, position))
+
+    def send_volume(self, session_id, volume):
+        self.sent.append(("volume", session_id, volume))
+
+
+def phone(track=None, **kwargs):
+    defaults = dict(
+        id="s1", device_id="phone", device_name="Pixel 8", client="Jellyfin Client Lite",
+        track=track, position=30.0, paused=False, volume=50,
+    )
+    return RemoteSession(**{**defaults, **kwargs})
+
+
+async def wait_sent(app, pilot, client, count):
+    for _ in range(100):
+        if len(client.sent) >= count:
+            break
+        await pilot.pause(0.01)
+    return client.sent
+
+
+async def open_devices_and_pick(app, pilot, index):
+    await pilot.press("g")
+    for _ in range(100):
+        await pilot.pause(0.01)
+        screen = app.screen
+        if isinstance(screen, DevicesScreen) and len(screen._ids) > 1:
+            break
+    app.screen.query_one("#device-list").index = index
+    await pilot.pause()
+    return app.screen
+
+
+def test_device_list_shows_this_pc_and_the_other_devices():
+    client = ControllingClient(TRACKS, [phone(TRACKS[0]), phone(None, id="s2", device_id="web", device_name="Firefox")])
+
+    async def scenario(app, pilot):
+        screen = await open_devices_and_pick(app, pilot, 0)
+        texts = [str(item.query_one(Static).render()) for item in screen.query_one("#device-list").children]
+        assert "Dieser PC" in texts[0] or "This PC" in texts[0]
+        assert "Pixel 8" in texts[1] and "Zwei" in texts[1]
+        assert "Firefox" in texts[2]
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.target is None and not isinstance(app.screen, DevicesScreen)
+
+    run_app(scenario, client=client)
+
+
+def test_controlling_another_device_sends_the_commands_there(recording_player):
+    client = ControllingClient(TRACKS, [phone(TRACKS[2])])  # a1 läuft dort
+
+    async def scenario(app, pilot):
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.target is not None and app.target.device_name == "Pixel 8"
+        assert "Pixel 8" in str(app.main.query_one("#now-playing").border_title)
+        assert "Eins" in str(app.main.query_one("#np-title", Static).render())
+        await pilot.press("space")
+        await pilot.press("n")
+        await pilot.press("plus")
+        sent = await wait_sent(app, pilot, client, 3)
+        assert sent[:3] == [("state", "s1", "Pause", None), ("state", "s1", "NextTrack", None), ("volume", "s1", 55)]
+        assert app.target.paused is True  # sofort angezeigt, ohne auf die Abfrage zu warten
+        await pilot.press("right")
+        sent = await wait_sent(app, pilot, client, 4)
+        assert sent[3][:3] == ("state", "s1", "Seek") and 39 <= sent[3][3] <= 41
+        # Enter auf einem Titel spielt ihn samt der folgenden dort
+        await select_row(app, pilot, "a1")
+        await pilot.press("enter")
+        sent = await wait_sent(app, pilot, client, 5)
+        assert sent[4] == ("play", "s1", ["a1", "a2", "a3"], 0.0)
+        # Der eigene Player blieb unberührt
+        assert app.player.loaded == [] and app.current_index == -1
+
+    run_app(scenario, client=client)
+
+
+def test_back_to_this_pc(recording_player):
+    client = ControllingClient(TRACKS, [phone(TRACKS[2])])
+
+    async def scenario(app, pilot):
+        await select_row(app, pilot, "a1")
+        await pilot.press("space")  # hier läuft a1
+        await pilot.pause()
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("enter")
+        await pilot.pause()
+        await open_devices_and_pick(app, pilot, 0)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.target is None
+        assert str(app.main.query_one("#now-playing").border_title) == ""
+        assert "Eins" in str(app.main.query_one("#np-title", Static).render())
+        await pilot.press("n")
+        await pilot.pause()
+        assert loaded_ids(app) == ["a1", "a2"]  # wieder der eigene Player
+        assert client.sent == []
+
+    run_app(scenario, client=client)
+
+
+def test_take_playback_along_to_the_other_device(recording_player):
+    client = ControllingClient(TRACKS, [phone(None)])
+
+    async def scenario(app, pilot):
+        await select_row(app, pilot, "a2")
+        await pilot.press("enter")
+        await pilot.pause()
+        app.player.position = 75.0
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("t")
+        sent = await wait_sent(app, pilot, client, 1)
+        assert sent[0] == ("play", "s1", ["a2", "a3"], 75.0)
+        assert app.player.calls[-1] == ("pause", True) or ("pause", True) in app.player.calls
+        assert app.target is not None and app.target.track.id == "a2"
+
+    run_app(scenario, client=client)
+
+
+def test_take_playback_from_the_other_device_here(recording_player):
+    client = ControllingClient(TRACKS, [phone(TRACKS[2], position=12.0)])
+
+    async def scenario(app, pilot):
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("enter")
+        await pilot.pause()
+        await select_row(app, pilot, "a2")
+        await pilot.press("enter")  # dort a2 a3
+        await wait_sent(app, pilot, client, 1)
+        await open_devices_and_pick(app, pilot, 0)
+        await pilot.press("t")
+        sent = await wait_sent(app, pilot, client, 2)
+        assert sent[1] == ("state", "s1", "Pause", None)
+        assert app.target is None
+        assert [t.id for t in app.queue] == ["a2", "a3"]
+        assert loaded_ids(app) == ["a2"]
+        assert "Pixel 8" in str(table_of(app).border_title)
+
+    run_app(scenario, client=client)
+
+
+def test_device_that_disappears_hands_control_back(recording_player):
+    client = ControllingClient(TRACKS, [phone(TRACKS[2])])
+
+    async def scenario(app, pilot):
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("enter")
+        await pilot.pause()
+        notes = record_notes(app)
+        for _ in range(app_module.MAX_TARGET_MISSES - 1):
+            app._on_sessions([], 0.0)
+        assert app.target is not None  # einmal fehlen kann ein Schluckauf sein
+        app._on_sessions([], 0.0)
+        assert app.target is None
+        assert any("Pixel 8" in note for note in notes)
+
+    run_app(scenario, client=client)
+
+
+def test_stale_answers_do_not_undo_a_command(recording_player):
+    client = ControllingClient(TRACKS, [phone(TRACKS[2])])
+
+    async def scenario(app, pilot):
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("space")
+        await wait_sent(app, pilot, client, 1)
+        await pilot.pause()
+        # Abfrage, die vor dem Befehl losging: zeigt noch "läuft"
+        app._on_sessions([phone(TRACKS[2], paused=False)], started=0.0)
+        assert app.target.paused is True
+        # Eine spätere Abfrage gilt
+        app._on_sessions([phone(TRACKS[2], paused=False)], started=app._target_fresh_after + 1)
+        assert app.target.paused is False
+
+    run_app(scenario, client=client)

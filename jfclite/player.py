@@ -410,6 +410,17 @@ class MPVPlayer:
     def volume(self) -> float:
         return self.get_property("volume") or 0.0
 
+    def set_mute(self, mute: Optional[bool] = None) -> None:
+        """Stumm schalten (True), wieder an (False) oder umschalten (None)."""
+        if mute is None:
+            self._command("cycle", "mute")
+        else:
+            self._command("set_property", "mute", mute)
+
+    @property
+    def muted(self) -> bool:
+        return bool(self.get_property("mute"))
+
     def get_property(self, name: str) -> Any:
         resp = self._command("get_property", name)
         if resp and "data" in resp:

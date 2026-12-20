@@ -7,6 +7,7 @@ import json
 import os
 import random
 import re
+import socket
 import time
 import uuid
 from dataclasses import astuple, dataclass
@@ -23,7 +24,21 @@ from .i18n import t
 # Sitzung/den Token wegnimmt (Jellyfin invalidiert sonst bei gleicher
 # Geräte-ID die vorherige Sitzung - das führte zu sporadischen 401ern).
 DEVICE_ID = f"{NAME}-{uuid.uuid4().hex[:12]}"
-DEVICE_NAME = NAME
+
+
+def _device_name() -> str:
+    """Rechnername als Gerätename: so lassen sich zwei PCs in der Geräteliste
+    (Fernsteuerung, Jellyfin-Dashboard) auseinanderhalten. Nur druckbares ASCII
+    ohne Anführungszeichen und Komma, sonst zerbricht der Authorization-Header."""
+    try:
+        name = socket.gethostname().split(".")[0]
+    except OSError:
+        name = ""
+    name = re.sub(r'[^\x20-\x7e]|[",=]', "", name).strip()
+    return name[:40] or NAME
+
+
+DEVICE_NAME = _device_name()
 CLIENT_NAME = NAME
 CLIENT_VERSION = __version__
 # So viele zufällige Titel aus dem Cache prüft library_changed() darauf, ob es
@@ -80,6 +95,21 @@ def _drop_foreign_album_covers(tracks: List["Track"]) -> None:
             track.cover_id = ""
 
 
+def track_from_item(item: dict) -> "Track":
+    """Track aus einem Eintrag, wie ihn Jellyfin für Audio liefert (Bibliothek,
+    aber auch NowPlayingItem einer fremden Sitzung)."""
+    return Track(
+        id=item["Id"],
+        title=item.get("Name") or t("Unbekannt"),
+        artist=item.get("AlbumArtist") or (item.get("Artists") or [t("Unbekannt")])[0],
+        album=item.get("Album") or "",
+        duration_ticks=item.get("RunTimeTicks", 0) or 0,
+        album_id=item.get("AlbumId") or "",
+        track_no=(item.get("ParentIndexNumber") or 0) * 1000 + (item.get("IndexNumber") or 0),
+        cover_id=_item_cover_id(item),
+    )
+
+
 @dataclass
 class Track:
     id: str
@@ -104,6 +134,44 @@ class Track:
     def duration_str(self) -> str:
         secs = int(self.duration_seconds)
         return f"{secs // 60}:{secs % 60:02d}"
+
+
+@dataclass
+class RemoteSession:
+    """Ein anderes Gerät, das sich fernsteuern lässt, und was dort gerade läuft."""
+
+    id: str  # Sitzungs-ID: Ziel der Befehle
+    device_id: str
+    device_name: str
+    client: str  # App, z.B. "Jellyfin Web" oder "jellyfin-client-lite"
+    user_name: str = ""
+    track: Optional[Track] = None  # None = dort läuft nichts
+    position: float = 0.0  # Sekunden, vom Server schon bis zur Abfrage hochgerechnet
+    paused: bool = False
+    volume: Optional[int] = None  # 0-100, None = meldet das Gerät nicht
+    muted: bool = False
+
+    @property
+    def label(self) -> str:
+        return self.device_name or self.client or "?"
+
+    @classmethod
+    def from_json(cls, data: dict) -> "RemoteSession":
+        state = data.get("PlayState") or {}
+        item = data.get("NowPlayingItem") or None
+        volume = state.get("VolumeLevel")
+        return cls(
+            id=data["Id"],
+            device_id=data.get("DeviceId") or "",
+            device_name=_UNSAFE_CHARS.sub(" ", data.get("DeviceName") or "").strip(),
+            client=_UNSAFE_CHARS.sub(" ", data.get("Client") or "").strip(),
+            user_name=_UNSAFE_CHARS.sub(" ", data.get("UserName") or "").strip(),
+            track=track_from_item(item) if item and item.get("Id") else None,
+            position=(state.get("PositionTicks") or 0) / 10_000_000,
+            paused=bool(state.get("IsPaused")),
+            volume=int(volume) if isinstance(volume, (int, float)) else None,
+            muted=bool(state.get("IsMuted")),
+        )
 
 
 class JellyfinClient:
@@ -224,27 +292,36 @@ class JellyfinClient:
             resp.raise_for_status()
             data = resp.json()
             items = data.get("Items", [])
-            for item in items:
-                tracks.append(
-                    Track(
-                        id=item["Id"],
-                        title=item.get("Name", t("Unbekannt")),
-                        artist=item.get("AlbumArtist")
-                        or (item.get("Artists") or [t("Unbekannt")])[0],
-                        album=item.get("Album", ""),
-                        duration_ticks=item.get("RunTimeTicks", 0) or 0,
-                        album_id=item.get("AlbumId", ""),
-                        track_no=(item.get("ParentIndexNumber") or 0) * 1000
-                        + (item.get("IndexNumber") or 0),
-                        cover_id=_item_cover_id(item),
-                    )
-                )
+            tracks.extend(track_from_item(item) for item in items)
             start += page_size
             if start >= data.get("TotalRecordCount", 0) or not items:
                 break
         _drop_foreign_album_covers(tracks)
         self._save_cache(tracks, fetched_at)
         return tracks
+
+    def fetch_tracks(self, ids: List[str]) -> Dict[str, Track]:
+        """Einzelne Titel nach ID (z.B. per Fernsteuerung geschickte, die nicht
+        in der eigenen Liste stehen). Was kein Audio ist, fehlt im Ergebnis."""
+        found: Dict[str, Track] = {}
+        for start in range(0, len(ids), 100):
+            resp = self._session.get(
+                f"{self.server_url}/Users/{self.resolve_user_id()}/Items",
+                params={
+                    "Ids": ",".join(ids[start : start + 100]),
+                    "IncludeItemTypes": "Audio",
+                    "Fields": "RunTimeTicks",
+                    "EnableImages": "true",
+                    "EnableImageTypes": "Primary",
+                    "ImageTypeLimit": 1,
+                    "EnableUserData": "false",
+                },
+                timeout=(15, 60),
+            )
+            resp.raise_for_status()
+            for item in resp.json().get("Items", []):
+                found[item["Id"]] = track_from_item(item)
+        return found
 
     def load_cache(self) -> Optional[Tuple[List[Track], str]]:
         """Titel-Liste vom letzten Laden (gleicher Server/Benutzer) und wann sie
@@ -354,15 +431,20 @@ class JellyfinClient:
     # aus dem Hintergrund-Thread in reporting.py; kurzes Zeitlimit, damit ein
     # nicht erreichbarer Server das Beenden nicht lange aufhält.
 
-    def report_playing(self, track_id: str, position: float, paused: bool, session_id: str) -> None:
-        self._report("", track_id, position, session_id, IsPaused=paused, CanSeek=True)
+    def report_playing(
+        self, track_id: str, position: float, paused: bool, session_id: str, **volume
+    ) -> None:
+        self._report("", track_id, position, session_id, IsPaused=paused, CanSeek=True, **_volume(**volume))
 
     def report_progress(
-        self, track_id: str, position: float, paused: bool, session_id: str, event: str = "timeupdate"
+        self, track_id: str, position: float, paused: bool, session_id: str, event: str = "timeupdate",
+        **volume,
     ) -> None:
-        """event: "timeupdate" (regelmäßig/Spulen), "pause" oder "unpause"."""
+        """event: "timeupdate" (regelmäßig/Spulen), "pause", "unpause" oder
+        "volumechange". volume/muted: Lautstärke für die Fernsteuerung anderer Geräte."""
         self._report(
-            "/Progress", track_id, position, session_id, IsPaused=paused, CanSeek=True, EventName=event
+            "/Progress", track_id, position, session_id, IsPaused=paused, CanSeek=True,
+            EventName=event, **_volume(**volume),
         )
 
     def report_stopped(self, track_id: str, position: float, session_id: str) -> None:
@@ -383,6 +465,77 @@ class JellyfinClient:
         )
         resp.raise_for_status()
 
+    # Fernsteuerung: Über eine WebSocket-Verbindung (remote.py) schickt der
+    # Server die Befehle anderer Geräte; damit er diese Sitzung als steuerbar
+    # führt, muss sie außerdem ihre Fähigkeiten melden. Andersherum werden
+    # Befehle per HTTP an die Sitzung eines anderen Geräts geschickt.
+
+    def websocket_url(self) -> str:
+        scheme, rest = self.server_url.split("://", 1)
+        return f"{'wss' if scheme == 'https' else 'ws'}://{rest}/socket?deviceId={DEVICE_ID}"
+
+    def websocket_headers(self) -> Dict[str, str]:
+        return {"Authorization": _auth_header(self.api_key)}
+
+    def report_capabilities(self, commands: List[str]) -> None:
+        resp = self._session.post(
+            f"{self.server_url}/Sessions/Capabilities/Full",
+            json={
+                "PlayableMediaTypes": ["Audio"],
+                "SupportedCommands": commands,
+                "SupportsMediaControl": True,
+                "SupportsPersistentIdentifier": False,
+            },
+            timeout=10,
+        )
+        resp.raise_for_status()
+
+    def remote_sessions(self) -> List[RemoteSession]:
+        """Andere Geräte dieses Benutzers, die sich gerade fernsteuern lassen
+        (die eigene Sitzung fehlt in der Liste)."""
+        resp = self._session.get(
+            f"{self.server_url}/Sessions",
+            params={"ControllableByUserId": self.resolve_user_id()},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        sessions = []
+        for data in resp.json():
+            if not isinstance(data, dict) or not data.get("Id") or data.get("DeviceId") == DEVICE_ID:
+                continue
+            try:
+                sessions.append(RemoteSession.from_json(data))
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+        return sessions
+
+    def send_play(
+        self, session_id: str, item_ids: List[str], start_index: int = 0, position: float = 0.0,
+        command: str = "PlayNow",
+    ) -> None:
+        """Lässt das Gerät `item_ids` abspielen, ab `start_index` und `position` (s)."""
+        params = {"playCommand": command, "itemIds": ",".join(item_ids), "startIndex": start_index}
+        if position > 0:
+            params["startPositionTicks"] = int(position * 10_000_000)
+        self._post_command(f"/Sessions/{session_id}/Playing", params=params)
+
+    def send_playstate(self, session_id: str, command: str, position: Optional[float] = None) -> None:
+        """command: PlayPause, Pause, Unpause, NextTrack, PreviousTrack, Stop oder Seek."""
+        params = {}
+        if position is not None:
+            params["seekPositionTicks"] = int(max(0.0, position) * 10_000_000)
+        self._post_command(f"/Sessions/{session_id}/Playing/{command}", params=params)
+
+    def send_volume(self, session_id: str, volume: int) -> None:
+        self._post_command(
+            f"/Sessions/{session_id}/Command",
+            json={"Name": "SetVolume", "Arguments": {"Volume": str(max(0, min(100, volume)))}},
+        )
+
+    def _post_command(self, path: str, **kwargs) -> None:
+        resp = self._session.post(f"{self.server_url}{path}", timeout=10, **kwargs)
+        resp.raise_for_status()
+
     def logout(self) -> None:
         """Meldet den Token beim Server ab - sonst bliebe nach jedem Start ein
         weiterer, unbegrenzt gültiger Token auf dem Server zurück."""
@@ -393,6 +546,14 @@ class JellyfinClient:
         except requests.RequestException:
             pass
         self.api_key = None
+
+
+def _volume(volume: Optional[float] = None, muted: bool = False) -> dict:
+    """Lautstärke für die Wiedergabe-Meldung - so sehen andere Geräte sie beim
+    Fernsteuern. mpv erlaubt bis 130 %, Jellyfin kennt nur 0-100."""
+    if volume is None:
+        return {}
+    return {"VolumeLevel": max(0, min(100, round(volume))), "IsMuted": bool(muted)}
 
 
 def _separate_artists(tracks: List[Track]) -> None:

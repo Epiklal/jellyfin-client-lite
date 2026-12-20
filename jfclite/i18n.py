@@ -57,6 +57,7 @@ EN = {
     "Aktuellen Titel in Discord teilen": "Share current track on Discord",
     "Wiedergabe an Jellyfin melden": "Report playback to Jellyfin",
     "In der Taskleiste anzeigen (Panel-Widget)": "Show in the taskbar (panel widget)",
+    "Fernsteuerung durch andere Geräte erlauben": "Allow remote control from other devices",
     "Beim Start: Reihenfolge": "Order at startup",
     "Sprache": "Language",
     "Speichern": "Save",
@@ -75,6 +76,7 @@ EN = {
     "Beenden": "Quit",
     "Alle Tasten": "All keys",
     "Hilfe": "Help",
+    "Geräte": "Devices",
     # Hilfe
     "Schließen": "Close",
     "Leertaste": "Space",
@@ -88,6 +90,7 @@ EN = {
     "Zurück zur ganzen Bibliothek": "Back to the whole library",
     "Alles neu mischen": "Reshuffle everything",
     "Songtext / Cover ein- und ausblenden": "Show / hide lyrics and cover",
+    "Geräte: anderes Gerät steuern": "Devices: control another device",
     "Unten ist alles auch anklickbar.  Esc = schließen": (
         "Everything at the bottom is clickable too.  Esc = close"
     ),
@@ -272,4 +275,33 @@ EN = {
     "Pause": "Pause",
     "Abspielen": "Play",
     "Immer im Vordergrund": "Always on top",
+    # Fernsteuerung
+    "Dieser PC": "This PC",
+    "spielt gerade nichts": "not playing anything",
+    "Wiedergabe mitnehmen": "Take playback along",
+    "Suche andere Geräte ...": "Looking for other devices ...",
+    "dieses Gerät steuern": "control this device",
+    "was gerade läuft dorthin mitnehmen": "move what's playing to it",
+    "schließen": "close",
+    "Der Server antwortet gerade nicht.": "The server is not answering right now.",
+    "Keine anderen Geräte gefunden. Steuern lassen sich Geräte, auf "
+    "denen eine Jellyfin-App mit deinem Konto offen ist.": (
+        "No other devices found. You can control devices that have a Jellyfin "
+        "app open with your account."
+    ),
+    "Gerät: hier": "Device: here",
+    "Gerät: {name}": "Device: {name}",
+    "Fernsteuerung: {device}": "Remote control: {device}",
+    "Auf {device} läuft gerade nichts.": "Nothing is playing on {device}.",
+    "Titel auswählen (Enter), um ihn dort abzuspielen.": "Pick a track (Enter) to play it there.",
+    "Von einem anderen Gerät gestartet": "Started from another device",
+    "Von {device} übernommen": "Taken over from {device}",
+    "Klick oder Enter = auf {device} abspielen": "Click or Enter = play on {device}",
+    "Die geschickten Titel gibt es hier nicht.": "The tracks that were sent don't exist here.",
+    "{n} Titel zur Queue hinzugefügt": "{n} tracks added to the queue",
+    "Gerade läuft nichts, das sich mitnehmen ließe.": "Nothing is playing that could be moved.",
+    "Wiedergabe läuft jetzt hier.": "Playback continues here.",
+    "Wiedergabe läuft jetzt auf {device}.": "Playback continues on {device}.",
+    "{device} ist nicht mehr erreichbar.": "{device} can't be reached anymore.",
+    "Befehl kam nicht an: {error}": "Command didn't get through: {error}",
 }

@@ -9,7 +9,9 @@ import requests
 
 from jfclite import client as client_module
 from jfclite.client import (
+    DEVICE_ID,
     JellyfinClient,
+    RemoteSession,
     Track,
     _auth_header,
     album_tracks,
@@ -626,3 +628,127 @@ def test_empty_cache_checks_no_ids():
     session = CountingSession([])
     assert not counting_client(session).library_changed([], "2026-01-01")
     assert all("Ids" not in c[2]["params"] for c in session.calls)
+
+
+# --- Fernsteuerung ------------------------------------------------------------
+
+SESSION_JSON = {
+    "Id": "sess-1",
+    "DeviceId": "phone-1",
+    "DeviceName": "Pixel\x1b[31m 8",
+    "Client": "Jellyfin Client Lite",
+    "UserName": "me",
+    "NowPlayingItem": {
+        "Id": "t9",
+        "Name": "Song",
+        "Artists": ["Band"],
+        "Album": "Album",
+        "AlbumId": "al9",
+        "RunTimeTicks": 2_000_000_000,
+        "AlbumPrimaryImageTag": "tag",
+    },
+    "PlayState": {"PositionTicks": 425_000_000, "IsPaused": True, "VolumeLevel": 35, "IsMuted": False},
+}
+
+
+def test_remote_session_is_read_from_the_server_answer():
+    session = RemoteSession.from_json(SESSION_JSON)
+    assert (session.id, session.device_id, session.client) == ("sess-1", "phone-1", "Jellyfin Client Lite")
+    assert session.device_name == "Pixel [31m 8"  # Steuerzeichen raus
+    assert session.track.id == "t9" and session.track.artist == "Band"
+    assert session.track.cover_id == "al9" and session.track.duration_seconds == 200
+    assert session.position == 42.5 and session.paused is True
+    assert session.volume == 35 and session.muted is False
+
+
+def test_remote_session_without_playback():
+    session = RemoteSession.from_json({"Id": "s", "DeviceName": "", "Client": "Jellyfin Web"})
+    assert session.track is None and session.volume is None and session.position == 0
+    assert session.label == "Jellyfin Web"  # ohne Gerätenamen zählt die App
+
+
+def test_remote_sessions_leave_out_this_player_and_broken_entries():
+    own = {**SESSION_JSON, "Id": "own", "DeviceId": DEVICE_ID}
+    broken = {"Id": "x", "NowPlayingItem": {"Id": "t"}, "PlayState": "kaputt"}
+    client, session = logged_in_client(
+        {"/Sessions": FakeResponse(data=[SESSION_JSON, own, broken, "unsinn", {"Client": "ohne Id"}])}
+    )
+    sessions = client.remote_sessions()
+    assert [s.id for s in sessions] == ["sess-1"]
+    assert session.calls[0][2]["params"] == {"ControllableByUserId": "user-1"}
+
+
+def test_commands_go_to_the_session_of_the_other_device():
+    ok = FakeResponse(204)
+    client, session = logged_in_client(
+        {
+            "/Sessions/s1/Playing": ok,
+            "/Sessions/s1/Playing/Pause": ok,
+            "/Sessions/s1/Playing/Seek": ok,
+            "/Sessions/s1/Command": ok,
+        }
+    )
+    client.send_play("s1", ["a", "b", "c"], start_index=1)
+    client.send_play("s1", ["a"], position=12.5)
+    client.send_playstate("s1", "Pause")
+    client.send_playstate("s1", "Seek", 61.25)
+    client.send_volume("s1", 130)
+    play, play_at, pause, seek, volume = (c[2] for c in session.calls)
+    assert play["params"] == {"playCommand": "PlayNow", "itemIds": "a,b,c", "startIndex": 1}
+    assert play_at["params"]["startPositionTicks"] == 125_000_000
+    assert pause["params"] == {}
+    assert seek["params"] == {"seekPositionTicks": 612_500_000}
+    # Jellyfin erwartet die Argumente als Text, und mehr als 100 % gibt es dort nicht
+    assert volume["json"] == {"Name": "SetVolume", "Arguments": {"Volume": "100"}}
+
+
+def test_capabilities_make_this_player_controllable():
+    client, session = logged_in_client({"/Sessions/Capabilities/Full": FakeResponse(204)})
+    client.report_capabilities(["Play", "SetVolume"])
+    caps = session.calls[0][2]["json"]
+    assert caps["SupportsMediaControl"] is True and caps["PlayableMediaTypes"] == ["Audio"]
+    assert caps["SupportedCommands"] == ["Play", "SetVolume"]
+
+
+@pytest.mark.parametrize(
+    "server, expected",
+    [
+        ("http://jelly.test:8096", "ws://jelly.test:8096/socket"),
+        ("https://music.example.org/jellyfin", "wss://music.example.org/jellyfin/socket"),
+    ],
+)
+def test_websocket_url_follows_the_server_url(server, expected):
+    client = JellyfinClient(server)
+    client.api_key = "secret-token"
+    url = client.websocket_url()
+    assert url == f"{expected}?deviceId={DEVICE_ID}"
+    assert "secret-token" not in url  # der Token geht als Header mit
+    assert client.websocket_headers() == {"Authorization": _auth_header("secret-token")}
+
+
+def test_volume_goes_along_with_playback_reports():
+    ok = FakeResponse(204)
+    client, session = logged_in_client({"/Sessions/Playing": ok, "/Sessions/Playing/Progress": ok})
+    client.report_playing("t1", 0.0, False, "s1", volume=130.0, muted=True)
+    client.report_progress("t1", 1.0, False, "s1", "volumechange", volume=42.4)
+    playing, progress = (c[2]["json"] for c in session.calls)
+    assert playing["VolumeLevel"] == 100 and playing["IsMuted"] is True
+    assert progress["VolumeLevel"] == 42 and progress["EventName"] == "volumechange"
+
+
+def test_fetch_tracks_by_id():
+    client, session = logged_in_client(
+        {"/Users/user-1/Items": FakeResponse(data={"Items": [{"Id": "t2", "Name": "Zwei", "Artists": ["B"]}]})}
+    )
+    found = client.fetch_tracks(["t1", "t2"])
+    assert list(found) == ["t2"] and found["t2"].title == "Zwei"
+    assert session.calls[0][2]["params"]["Ids"] == "t1,t2"
+
+
+@pytest.mark.parametrize(
+    "hostname, expected",
+    [("ketchuppc", "ketchuppc"), ('wohn"zimmer,pc=1.fritz.box', "wohnzimmerpc1"), ("über", "ber"), ("", None)],
+)
+def test_device_name_is_the_hostname_made_safe_for_the_header(monkeypatch, hostname, expected):
+    monkeypatch.setattr(client_module.socket, "gethostname", lambda: hostname)
+    assert client_module._device_name() == (expected or client_module.NAME)
