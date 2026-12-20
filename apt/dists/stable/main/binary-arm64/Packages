@@ -26,3 +26,31 @@ Description: tiny terminal music player for Jellyfin
  Installs its own APT source, so updates arrive with the normal system
  updates.
 
+Package: jellyfin-client-lite
+Architecture: all
+Version: 0.4.0
+Priority: optional
+Section: sound
+Maintainer: ketchupboy
+Depends: python3 (>= 3.10), python3-textual (>= 2.1) | python3-venv, python3-requests, mpv
+Recommends: mpv-mpris, playerctl, python3-pil, python3-pyside6.qtwidgets
+Conflicts: jellyfin-tui-lite
+Replaces: jellyfin-tui-lite
+Filename: pool/main/jellyfin-client-lite_0.4.0_all.deb
+Size: 77410
+MD5sum: 8dad1074aa1112e72c74ab91b41afe33
+SHA1: e27acf3c58bd2dd6fe13cc40b23b1f484b193426
+SHA256: 9cde8c6d9838a2b49c464d67c9e4353d3bf56864c3172719bd3fe9aeea3cd7c6
+SHA512: 198d4a17b06babe1fd68bbad37500aee9c49b4e9847ec389e0e8581de4b8bc04f915cd9947797da9b7b8757b6b6abfa62e87af59bd118f17785f54fe335cea52
+Homepage: https://github.com/Epiklal/jellyfin-client-lite
+Description: tiny terminal music player for Jellyfin
+ Shuffles your whole Jellyfin music library in the terminal. Playback is
+ done by mpv without transcoding, so it stays light on CPU and RAM.
+ .
+ With mpv-mpris installed, media keys and the desktop's media widget work.
+ Reports playback to the server (play counts, statistics) and can
+ optionally show what you are listening to in Discord.
+ .
+ Installs its own APT source, so updates arrive with the normal system
+ updates.
+

@@ -14,8 +14,8 @@ Summary:
   C: "Tiny terminal music player for your Jellyfin library"
   de: "Kleiner Terminal-Musikplayer für deine Jellyfin-Bibliothek"
 Description:
-  C: "<p>Start it and it shuffles your whole Jellyfin music library in the terminal. Playback is done by mpv and the files are streamed as they are, without transcoding, so it stays light on your PC and your server.</p><ul><li>Media keys and the desktop media widget work (with mpv-mpris)</li><li>Search, album view, cover art and lyrics from your server</li><li>Tells your server what is playing, so play counts and statistics stay up to date</li><li>Optionally shows what you are listening to in Discord</li></ul>"
-  de: "<p>Starten, und es spielt deine ganze Jellyfin-Musikbibliothek zufällig im Terminal ab. Die Wiedergabe übernimmt mpv, die Dateien kommen unverändert ohne Umwandeln, das schont PC und Server.</p><ul><li>Medientasten und das Medien-Widget des Desktops funktionieren (mit mpv-mpris)</li><li>Suche, Album-Ansicht, Cover und Songtexte vom Server</li><li>Meldet dem Server, was läuft – Wiedergabezahlen und Statistik bleiben aktuell</li><li>Zeigt auf Wunsch in Discord an, was du hörst</li></ul>"
+  C: "<p>Start it and it shuffles your whole Jellyfin music library in the terminal. Playback is done by mpv and the files are streamed as they are, without transcoding, so it stays light on your PC and your server.</p><ul><li>Media keys and the desktop media widget work (with mpv-mpris)</li><li>Search, album view, cover art and lyrics from your server</li><li>Tells your server what is playing, so play counts and statistics stay up to date</li><li>Optionally shows what you are listening to in Discord</li><li>KDE Plasma panel widget with the current lyric line, progress and controls</li><li>Remote control: play on your other devices, or control this player from them</li></ul>"
+  de: "<p>Starten, und es spielt deine ganze Jellyfin-Musikbibliothek zufällig im Terminal ab. Die Wiedergabe übernimmt mpv, die Dateien kommen unverändert ohne Umwandeln, das schont PC und Server.</p><ul><li>Medientasten und das Medien-Widget des Desktops funktionieren (mit mpv-mpris)</li><li>Suche, Album-Ansicht, Cover und Songtexte vom Server</li><li>Meldet dem Server, was läuft – Wiedergabezahlen und Statistik bleiben aktuell</li><li>Zeigt auf Wunsch in Discord an, was du hörst</li><li>KDE-Plasma-Widget für die Taskleiste mit Songtextzeile, Fortschritt und Steuerung</li><li>Fernsteuerung: auf deinen anderen Geräten abspielen oder den Player von dort steuern</li></ul>"
 Developer:
   id: io.github.epiklal
   name:
@@ -62,6 +62,12 @@ Screenshots:
   source-image:
     url: https://epiklal.github.io/jellyfin-client-lite/screenshot.png
 Releases:
+- version: "0.4.0"
+  type: stable
+  unix-timestamp: 1797724800
+- version: "0.3.6"
+  type: stable
+  unix-timestamp: 1796083200
 - version: "0.3.3"
   type: stable
   unix-timestamp: 1794441600

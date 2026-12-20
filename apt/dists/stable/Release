@@ -1,40 +1,40 @@
 Architectures: amd64 arm64 armhf i386 riscv64 ppc64el s390x
 Codename: stable
 Components: main
-Date: Thu, 12 Nov 2026 19:32:58 +0000
+Date: Sun, 20 Dec 2026 16:27:47 +0000
 Description: jellyfin-client-lite updates
 Label: jellyfin-client-lite
 Origin: jellyfin-client-lite
 Suite: stable
 MD5Sum:
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-amd64/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-amd64/Packages.gz
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-arm64/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-arm64/Packages.gz
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-armhf/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-armhf/Packages.gz
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-i386/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-i386/Packages.gz
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-ppc64el/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-ppc64el/Packages.gz
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-riscv64/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-riscv64/Packages.gz
- 9980af4b766f277e97c5769dbad82a72             1215 main/binary-s390x/Packages
- 059b2785face41dbb53224c123877b75              784 main/binary-s390x/Packages.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-amd64.yml
- 4f783004a03cd17ba7f2496daadaeefa             1231 main/dep11/Components-amd64.yml.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-arm64.yml
- 7bae15cf3cdb232f4341a79126223e19             1231 main/dep11/Components-arm64.yml.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-armhf.yml
- dfb3a46e3ee806d3d60ac1092b610303             1231 main/dep11/Components-armhf.yml.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-i386.yml
- cce5adf3a727bde44756c32446cb7203             1230 main/dep11/Components-i386.yml.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-ppc64el.yml
- 2b21ca466b67f0e3b8e35097a6ed46c7             1233 main/dep11/Components-ppc64el.yml.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-riscv64.yml
- 67c75670b5d77f08187ca9b003cc0353             1233 main/dep11/Components-riscv64.yml.gz
- 2e0d3b3d42f25c4560786e84fff7ff2e             2791 main/dep11/Components-s390x.yml
- 633e60256bb0d1ff5b85a8251c01d16a             1231 main/dep11/Components-s390x.yml.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-amd64/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-amd64/Packages.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-arm64/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-arm64/Packages.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-armhf/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-armhf/Packages.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-i386/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-i386/Packages.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-ppc64el/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-ppc64el/Packages.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-riscv64/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-riscv64/Packages.gz
+ ac91f0e1cff28cacef306277e1794224             2457 main/binary-s390x/Packages
+ ad7144ae3ab6efcb6c9af66fe7cec8cd             1007 main/binary-s390x/Packages.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-amd64.yml
+ 04c40c7d9cf30833f6a252aa30e84266             1415 main/dep11/Components-amd64.yml.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-arm64.yml
+ 9fa688046082335e0c1ef2c72c3871b1             1415 main/dep11/Components-arm64.yml.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-armhf.yml
+ 95e2bad3551214d53a849ac70acb9a5b             1415 main/dep11/Components-armhf.yml.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-i386.yml
+ 084ee5db61924ce18ebd31bd7f57ba97             1414 main/dep11/Components-i386.yml.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-ppc64el.yml
+ de35b79b72fc4f408511adc26f475e85             1417 main/dep11/Components-ppc64el.yml.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-riscv64.yml
+ cd194c9f8df150ed6adba65aaad4792d             1417 main/dep11/Components-riscv64.yml.gz
+ d9a68425e9442ca5fcff646ad1e19b78             3270 main/dep11/Components-s390x.yml
+ 6109272cb0271d4a644dae53031e3c19             1415 main/dep11/Components-s390x.yml.gz
  4a8e2abbb1ea5c375d0f8e1cce6de5a5            10240 main/dep11/icons-128x128.tar
  12ec1427d794693dbec827b8255f106e             3806 main/dep11/icons-128x128.tar.gz
  173a136fe9c4e0f3c1300d4b7e341d0a            10240 main/dep11/icons-48x48.tar
@@ -42,34 +42,34 @@ MD5Sum:
  814c30e69414c6d71719753652ebc226            10240 main/dep11/icons-64x64.tar
  bdd4104ce6b582db3f8195e79d95ef53             1988 main/dep11/icons-64x64.tar.gz
 SHA1:
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-amd64/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-amd64/Packages.gz
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-arm64/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-arm64/Packages.gz
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-armhf/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-armhf/Packages.gz
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-i386/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-i386/Packages.gz
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-ppc64el/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-ppc64el/Packages.gz
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-riscv64/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-riscv64/Packages.gz
- e840fc74a6f36b9740b111441ba6e24c92dcae89             1215 main/binary-s390x/Packages
- a0508ec42a467f07e09c39ce168e9a091f370b43              784 main/binary-s390x/Packages.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-amd64.yml
- c2e338b0fa6d301047506c444fb37c257cb068a0             1231 main/dep11/Components-amd64.yml.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-arm64.yml
- e44ba66b10cb58abb2b026c8e40ec7d5ffdee662             1231 main/dep11/Components-arm64.yml.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-armhf.yml
- 7c37f88a5f221916dfa53de77b0ccac0bfe22064             1231 main/dep11/Components-armhf.yml.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-i386.yml
- 8fb4175f7ae3a4a608a07f5f0e939fe4473fb171             1230 main/dep11/Components-i386.yml.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-ppc64el.yml
- 8b8af640108e6461f917b75e60781ff1c7b2dc16             1233 main/dep11/Components-ppc64el.yml.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-riscv64.yml
- 07dca9b407da9c24c16c79e9ec0573e0fef00e3c             1233 main/dep11/Components-riscv64.yml.gz
- 98f95d991f19203bee1e6871dd9cdbee17fb6f63             2791 main/dep11/Components-s390x.yml
- f7c8557a3297379f6edd11eb906a1f65a305c1da             1231 main/dep11/Components-s390x.yml.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-amd64/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-amd64/Packages.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-arm64/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-arm64/Packages.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-armhf/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-armhf/Packages.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-i386/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-i386/Packages.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-ppc64el/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-ppc64el/Packages.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-riscv64/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-riscv64/Packages.gz
+ 87497f7c048b05e339e8d3d586fa91c3b9bf386a             2457 main/binary-s390x/Packages
+ 77d1bbfff12be7e2769b5af193711fd375166fdf             1007 main/binary-s390x/Packages.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-amd64.yml
+ 6cc7200ea0465b3bbaf3c925aeba93b335017924             1415 main/dep11/Components-amd64.yml.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-arm64.yml
+ 2e2d238b29f416420da2358a3539085b1ec0559e             1415 main/dep11/Components-arm64.yml.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-armhf.yml
+ 742d2d635dfb8ec82a6c30f6db6a9a5731f096d6             1415 main/dep11/Components-armhf.yml.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-i386.yml
+ 8e17a0a2ee7a6910603139a234597927a29baeba             1414 main/dep11/Components-i386.yml.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-ppc64el.yml
+ 397a05b6e42694b77f988d79595a3706d6243289             1417 main/dep11/Components-ppc64el.yml.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-riscv64.yml
+ bc9960439de5895e099a9c06082727a8e1daec6a             1417 main/dep11/Components-riscv64.yml.gz
+ 90c8d94c1a6728749be8e23f12b5de8eccf4354d             3270 main/dep11/Components-s390x.yml
+ dd562f186a254b8f192771a61514c93bb8a42261             1415 main/dep11/Components-s390x.yml.gz
  2684746603c7a09f413a40d6904afd88e655c3c4            10240 main/dep11/icons-128x128.tar
  acb05b6853d6a101bdd0c7f28ccca37b5d112f62             3806 main/dep11/icons-128x128.tar.gz
  51af707ced1ba99c35b6b4c34a9b11e856fdd61c            10240 main/dep11/icons-48x48.tar
@@ -77,34 +77,34 @@ SHA1:
  949ae254625b32a762ed77bd5238ae77f2ec8b79            10240 main/dep11/icons-64x64.tar
  75fb9ccf101580b7458aa218125ef6506b3889f7             1988 main/dep11/icons-64x64.tar.gz
 SHA256:
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-amd64/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-amd64/Packages.gz
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-arm64/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-arm64/Packages.gz
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-armhf/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-armhf/Packages.gz
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-i386/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-i386/Packages.gz
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-ppc64el/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-ppc64el/Packages.gz
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-riscv64/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-riscv64/Packages.gz
- 2f25148ea6bc31f7ccc24140b1f661290ec2f6de94d6805855c63a6557577342             1215 main/binary-s390x/Packages
- d11bce37f5594fcf62e107882745aeb36c0835f86601d96f01a9c32329093829              784 main/binary-s390x/Packages.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-amd64.yml
- 437cab36b5a4bdd124099103177e16e9a01cc38b93bde87899c3ea3bfa462b73             1231 main/dep11/Components-amd64.yml.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-arm64.yml
- 285ea670d9ccc9ffa62ec45f1e8ec6561968019acf1c577162f46a726c04e372             1231 main/dep11/Components-arm64.yml.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-armhf.yml
- 1451fe21ad5373f618d59f356b81fb7f62546959adce00f59cb77aa6663b5a29             1231 main/dep11/Components-armhf.yml.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-i386.yml
- 3395f2c7b2d625d4ce57f167fc2febfa6295e4eb69ee97a29ece06d16b084451             1230 main/dep11/Components-i386.yml.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-ppc64el.yml
- fbc9107c5552ca3b98c705fd9474749899526d4e60dc4f72b6b744d1fdd2781e             1233 main/dep11/Components-ppc64el.yml.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-riscv64.yml
- b238c8158bf75e13c305e451e20856f7dd8ce040156a5a36b78925ba523e6f91             1233 main/dep11/Components-riscv64.yml.gz
- 149bb50d5aebc0711a61cab5424f7713d9d739a06b6f6b48360914b71e284bf4             2791 main/dep11/Components-s390x.yml
- 9a5adaef17368792c01b96439c06e065b4919557a4018f08eb3551aebcd1763e             1231 main/dep11/Components-s390x.yml.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-amd64/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-amd64/Packages.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-arm64/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-arm64/Packages.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-armhf/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-armhf/Packages.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-i386/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-i386/Packages.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-ppc64el/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-ppc64el/Packages.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-riscv64/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-riscv64/Packages.gz
+ ef4e356aa4ec4c0c4b89466a3848927a135ca8ede4d64d1036e358430467e3be             2457 main/binary-s390x/Packages
+ 36cca2ec15877f47b49c7693b3214b4a38d444051dc174413e771c3cd5e6864d             1007 main/binary-s390x/Packages.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-amd64.yml
+ 056671fc3d259e728cbb0bdba13c1d1274c03a83389a45200996db9f506d9aef             1415 main/dep11/Components-amd64.yml.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-arm64.yml
+ 1218bc114a21c8f3c2d4cfce4cc1bf78b0c880fb9677bb13ceb9bbfbc9a508c2             1415 main/dep11/Components-arm64.yml.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-armhf.yml
+ 17e89befe2a90e97439904626a12ec285858aba486d07dce8336616cc2433613             1415 main/dep11/Components-armhf.yml.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-i386.yml
+ 96cd003ed8807b270b3d7988f32c29f771dd66f1b3f0f24cd46664b8bfc5f643             1414 main/dep11/Components-i386.yml.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-ppc64el.yml
+ 4edf098784ffa9a793cfe16c44f337ac3bf3129a3fc9b7883a464c026bf23ba9             1417 main/dep11/Components-ppc64el.yml.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-riscv64.yml
+ 8def7fdb3cee23f412936c2dc0c331a56ff8c000d296bba16bb1a0066c7e694a             1417 main/dep11/Components-riscv64.yml.gz
+ d4713f46b08ff87e7d79e6578ae545a179127b0a6309d65dc04b2c1697bd96c9             3270 main/dep11/Components-s390x.yml
+ 7b3fb335f28eca6bb742ddae2a5aeb607644e3172308b884c631b93a6549de9a             1415 main/dep11/Components-s390x.yml.gz
  21301cc05fabcb002532260732c63c00cb4f19507fd1c36b7595af2bb552f394            10240 main/dep11/icons-128x128.tar
  8e91af798ac1a5e4658c1a0659c055d43663b87ebfe1296b593fd85f759920a9             3806 main/dep11/icons-128x128.tar.gz
  98b13cf3ec76d8e57083ae7f01e4af7efb962c63ba4e8aa15e429367fde3750e            10240 main/dep11/icons-48x48.tar
@@ -112,34 +112,34 @@ SHA256:
  86b51c616625052832c7a0c111f46246048f1c72136023a588e1be39c229cb65            10240 main/dep11/icons-64x64.tar
  ebca865418512360e7726227e43be1c9b182e601d8b4d38cffb0667960ccb4c7             1988 main/dep11/icons-64x64.tar.gz
 SHA512:
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-amd64/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-amd64/Packages.gz
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-arm64/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-arm64/Packages.gz
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-armhf/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-armhf/Packages.gz
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-i386/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-i386/Packages.gz
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-ppc64el/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-ppc64el/Packages.gz
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-riscv64/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-riscv64/Packages.gz
- 258dee2078fdba3084e2f1fe481fc303ff31ac9a8faf5d100a60efe090d9a03720db05218428cb6630e22385bb2a91a65a52910bfbd4f34852b2045316454a56             1215 main/binary-s390x/Packages
- 627f97ed85bb5b2572cf21a7ac6d9418a14dba88c8f0a5ad990f23fa755ccddac0954d889d1655de47dd0e8c2c794191c4e8f79ff48e5a6f70ea8cec1301503b              784 main/binary-s390x/Packages.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-amd64.yml
- 8a5a2fb1f9426d59af24f85556397b5d298ed3b9029b008b88b9667dd1c0e289c4df85308f1400d7e60528589de6b051d65cb58a04571058067ce6148e76df0f             1231 main/dep11/Components-amd64.yml.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-arm64.yml
- 746c529d6b6ce97c0ab0bae079a77642b1921afac463240dd029353645481aca8dba8935d42f938878355aed7bbfc027b6c462213e3b285287305c3fb77e9bb9             1231 main/dep11/Components-arm64.yml.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-armhf.yml
- e48a678414c6baaa8d8bd9111b57b551b7b28354a55af01732825ef3ec86ea913a9403ad0e4b8ecda9e84b645e991ccc64275090412403fe23a4a6690d243e23             1231 main/dep11/Components-armhf.yml.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-i386.yml
- adac1d0e24daf22891546208a52914ef26e54e86b02dbd7eaa136c0d71b24342fceaefa4aaa8479fcfd5e0ee113bcfb27cd0f9f7feac33f6691465702a6f68af             1230 main/dep11/Components-i386.yml.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-ppc64el.yml
- 37e160e66e8d6d976661c6ac52c225abddca73ecda9508137991290ec607e23b472e5b816ed3188fad8b76e67306f8a8c8eaa9869947524ad1a709ffd12888b6             1233 main/dep11/Components-ppc64el.yml.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-riscv64.yml
- 1e592213045c71b87dfc9a346a261ae50998f33f763bb74da514a47b0f1d42cb23e5d7c4c2307ef66344e76b0471c74fcd8c37189ce0715b0224dd86a4f7731c             1233 main/dep11/Components-riscv64.yml.gz
- a3acbc582951863e7c87967a6af55c8a0534b726ed50c9ae46c66b1fa2480d5cee3c9471329ca7015f20600b596d852c15b7c357e91aad9a0f90802528d55367             2791 main/dep11/Components-s390x.yml
- 636bb590a8e25bbd760f8957109069c6735782bbbd41021a48683dab6ae4bfe1e78b547965821dab2a5a7f39486331d79998dd12405be82231cb14cfe94bdabf             1231 main/dep11/Components-s390x.yml.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-amd64/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-amd64/Packages.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-arm64/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-arm64/Packages.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-armhf/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-armhf/Packages.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-i386/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-i386/Packages.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-ppc64el/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-ppc64el/Packages.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-riscv64/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-riscv64/Packages.gz
+ ab1c010263ab748d2b945e20debe45241d5a0f007dc848e8533432fde035f91991f20c37e6e907e307e807f4db788170b5aeccdcb6a9134377a64df133573f09             2457 main/binary-s390x/Packages
+ d097941311b5f93e8a49a8a9f6f8ee6c1fc8d760a4ace3ef666c4f338dd47169e1a4c9e87c804b58ab8ff400c104515ffa0f1b59fa5469ce9b6e6fc16cd4a420             1007 main/binary-s390x/Packages.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-amd64.yml
+ ea19e7445bb9d699c130cc94e7e936a05f52e6e751b24a86ac70c2a697973c687322a70a6967470751cfbe8f1d84e53a4a2722027c0d087dcc1fde0b97ff204a             1415 main/dep11/Components-amd64.yml.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-arm64.yml
+ e1327579bc62e561d22fa954915517027000b3ebedd739377748fa63446db27c5b8dfc73835a9f52f76fdb7ebaa753279e639cde8a227dce34d3b7b9507557a6             1415 main/dep11/Components-arm64.yml.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-armhf.yml
+ b1cf0a6fb600bb8f9c611e40a2a2f84502eb9ae573e30459e5822e75ffae4792f3fdd7d6ee6342f2682b195834513fcc4e0fcb44aa3397e2bf4b3b8819c5ff68             1415 main/dep11/Components-armhf.yml.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-i386.yml
+ 1e1988a00cf4fad0fed9306be2b85998ad1141e44f4ce0e1d693a95dc6b675d8d327ef9386e217f47b554ff0654b83391e83e2fbfeda0b94b4651c9b8e788169             1414 main/dep11/Components-i386.yml.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-ppc64el.yml
+ 317430822cdd0accc90fa224531797646bdacdfc0640626ff86029c69cba556cb7907193adbf86c5f45c63e67bd138e594009b56a9f1c70b106f46b6d903c323             1417 main/dep11/Components-ppc64el.yml.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-riscv64.yml
+ eded64c32291c3ab279f1b68117758795c59705b08dd4cd3c62fa9f6a93dec5999b2c916efcfd0f60b6c3ba8156febfc6b984b9893f489de808c2949a690e185             1417 main/dep11/Components-riscv64.yml.gz
+ 33d88d5d79a309ee9a062b33b210da5ee9ce9377dcd9120078e72a5edde1178a7620d4d5840b4d55570f86f6e59900a38131c3bc9c62d62214fba4952859f4ae             3270 main/dep11/Components-s390x.yml
+ 3a4c5b1fa988f00ca6243cd7dd0e9869c8d295facd4a5c0b6b196bc0fe2f00799e28c1b6040cfb03a76300c098ab2b0ce6378f3df5c0b47f13dadeaaf263e946             1415 main/dep11/Components-s390x.yml.gz
  4357a6c1a093776049fd1ff2f452279b12b602c0341f798d7aa190b4beaa2136591942738d6ba24361e5990af0423a456120bc78b3e394a0bd6a6b1246978bcf            10240 main/dep11/icons-128x128.tar
  59a21e2b4db2defd1124bbb694c4457ab3612d0e7605b1c4d294b288107ff013649747666326bae78fcbe4c07829b9413dbdd5e04f54dc30386cbdfbdd086285             3806 main/dep11/icons-128x128.tar.gz
  61c10367cf6ac63380ce8ebf927db267bb3fc0a81e40e6357446382b3125dfbba827245826914300ce2c6757cc7aafa47d41b8297898ea1b6198de4bc8c7b744            10240 main/dep11/icons-48x48.tar
