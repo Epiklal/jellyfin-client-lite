@@ -703,3 +703,85 @@ def test_deleted_track_leaves_the_rotation_after_a_reshuffle():
         assert "a2" not in [t.id for t in app.queue]
 
     run_app(scenario)
+
+
+def test_footer_shows_only_the_essential_keys():
+    async def scenario(app, pilot):
+        shown = [b.key for b in app.BINDINGS if not isinstance(b, tuple) and b.show] + [
+            b[0] for b in app.BINDINGS if isinstance(b, tuple)
+        ]
+        assert "question_mark" in shown
+        assert len(shown) <= 7
+
+    run_app(scenario)
+
+
+def test_help_opens_and_closes():
+    async def scenario(app, pilot):
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert isinstance(app.screen, app_module.HelpScreen)
+        # Andere Dialoge gehen nicht über der Hilfe auf
+        await pilot.press("s")
+        await pilot.pause()
+        assert isinstance(app.screen, app_module.HelpScreen)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, app_module.HelpScreen)
+        await pilot.press("f1")
+        await pilot.pause()
+        assert isinstance(app.screen, app_module.HelpScreen)
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert not isinstance(app.screen, app_module.HelpScreen)
+
+    run_app(scenario)
+
+
+@pytest.mark.parametrize("size", [(80, 24), (120, 40)])
+def test_help_fits_the_terminal(size):
+    async def scenario(app, pilot):
+        await pilot.press("question_mark")
+        await pilot.pause()
+        region = app.screen.query_one("#help").region
+        assert region.y >= 0 and region.bottom <= size[1]
+        assert region.x >= 0 and region.right <= size[0]
+        assert app.screen.max_scroll_y == 0
+
+    run_app(scenario, size=size)
+
+
+class VolumePlayer(FakePlayer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.volume_set = []
+
+    def set_volume(self, percent):
+        self.volume_set.append(percent)
+        self.volume = float(percent)
+
+
+def test_volume_is_restored_and_remembered(monkeypatch):
+    monkeypatch.setattr(app_module, "MPVPlayer", VolumePlayer)
+    saved = []
+    holder = {}
+
+    async def scenario(app, pilot):
+        holder["app"] = app
+        assert app.player.volume_set == [40]
+        app.player.volume = 65.0
+        app._refresh_status()
+
+    run_app(scenario, config={"volume": 40}, save_config=lambda: saved.append(True))
+    assert holder["app"].config["volume"] == 65
+    assert saved == [True]
+
+
+def test_unchanged_volume_does_not_rewrite_the_config():
+    saved = []
+
+    async def scenario(app, pilot):
+        app._refresh_status()
+
+    run_app(scenario, save_config=lambda: saved.append(True))
+    assert saved == []

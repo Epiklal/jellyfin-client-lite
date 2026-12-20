@@ -253,6 +253,29 @@ SettingsScreen {{
 #settings-buttons Button {{
     margin-left: 1;
 }}
+
+HelpScreen {{
+    align: center middle;
+}}
+
+#help {{
+    width: 66;
+    height: auto;
+    border: round {ACCENT};
+    padding: 0 2;
+    background: $surface;
+}}
+
+#help-title {{
+    color: {ACCENT};
+    text-style: bold;
+    margin-bottom: 1;
+}}
+
+#help-hint {{
+    color: $text-muted;
+    margin-top: 1;
+}}
 """
 
 START_MODES = [(t("Zufällig gemischt"), "shuffle"), (t("Sortiert (Interpret, Album)"), "sorted")]
@@ -331,27 +354,79 @@ class SettingsScreen(ModalScreen[Optional[dict]]):
             self.dismiss(None)
 
 
+HELP_KEYS = [
+    (t("Leertaste"), t("Abspielen / Pause")),
+    ("n  /  p", t("Nächster / vorheriger Titel")),
+    ("←  /  →", t("10 Sekunden zurück / vor")),
+    ("+  /  -", t("Lauter / leiser")),
+    ("↑ ↓  Enter", t("Titel auswählen und abspielen")),
+    ("/", t("Suchen (Titel, Interpret, Album)")),
+    ("a", t("Album des markierten Titels zeigen")),
+    ("Esc", t("Zurück zur ganzen Bibliothek")),
+    ("r", t("Alles neu mischen")),
+    ("l  /  c", t("Songtext / Cover ein- und ausblenden")),
+    ("s", t("Einstellungen")),
+    ("q", t("Beenden")),
+]
+
+
+class HelpScreen(ModalScreen[None]):
+    """Alle Tasten auf einen Blick; jede der Schließen-Tasten führt zurück."""
+
+    BINDINGS = [
+        ("escape", "dismiss(None)", t("Schließen")),
+        ("question_mark", "dismiss(None)", t("Schließen")),
+        ("f1", "dismiss(None)", t("Schließen")),
+    ]
+
+    def compose(self) -> ComposeResult:
+        width = max(len(keys) for keys, _ in HELP_KEYS) + 2
+        text = Text()
+        for i, (keys, what) in enumerate(HELP_KEYS):
+            if i:
+                text.append("\n")
+            text.append(keys.ljust(width), style=f"bold {ACCENT}")
+            text.append(what)
+        with Vertical(id="help"):
+            yield Label(t("Alle Tasten"), id="help-title")
+            yield Static(text, id="help-keys")
+            yield Label(
+                t("Unten ist alles auch anklickbar.  Esc = schließen"),
+                id="help-hint",
+            )
+
+    def on_click(self) -> None:
+        self.dismiss(None)
+
+
 class JellyfinClientLite(App):
     CSS = CSS
     TITLE = NAME
+    # Die Befehlspalette (Strg+P) braucht hier niemand, sie nahm nur Platz in
+    # der Fußzeile weg und verwirrte eher
+    ENABLE_COMMAND_PALETTE = False
     AUTO_FOCUS = "#tracks"
+    # Die Fußzeile zeigt nur das Wichtigste, alles andere steht in der Hilfe (?)
+    # - mit 15 Einträgen war sie in 80 Spalten abgeschnitten und unübersichtlich.
     BINDINGS = [
         ("space", "toggle_pause", "Play/Pause"),
-        ("n", "next_track", t("Nächster Titel")),
-        ("p", "prev_track", t("Vorheriger Titel")),
-        ("left", "seek_back", "-10s"),
-        ("right", "seek_fwd", "+10s"),
-        ("r", "reshuffle", t("Neu mischen")),
+        ("n", "next_track", t("Weiter")),
+        Binding("p", "prev_track", t("Vorheriger Titel"), show=False),
+        Binding("left", "seek_back", "-10s", show=False),
+        Binding("right", "seek_fwd", "+10s", show=False),
+        Binding("r", "reshuffle", t("Neu mischen"), show=False),
         # priority: sonst landet der "/" nach dem Fokuswechsel noch im Suchfeld
         Binding("slash", "search", t("Suche"), priority=True),
-        ("a", "show_album", "Album"),
-        ("l", "toggle_lyrics", t("Songtext")),
-        ("c", "toggle_cover", "Cover"),
+        Binding("a", "show_album", "Album", show=False),
+        Binding("l", "toggle_lyrics", t("Songtext"), show=False),
+        Binding("c", "toggle_cover", "Cover", show=False),
         ("s", "settings", t("Einstellungen")),
         Binding("escape", "close_search", t("Suche schließen"), show=False),
-        ("plus", "vol_up", t("Lauter")),
+        Binding("plus", "vol_up", t("Lauter"), show=False),
         Binding("=", "vol_up", t("Lauter"), show=False),  # US-Layout
-        ("-", "vol_down", t("Leiser")),
+        Binding("-", "vol_down", t("Leiser"), show=False),
+        Binding("question_mark", "help", t("Hilfe"), key_display="?"),
+        Binding("f1", "help", t("Hilfe"), show=False),
         ("q", "quit", t("Beenden")),
     ]
 
@@ -395,6 +470,13 @@ class JellyfinClientLite(App):
         self._covers: dict = {}  # Cover-ID -> fertig gerendertes Bild (None = keins)
         self._lyrics: list = []  # (Startzeit oder None, Text)
         self._lyric_line = -1
+        volume = self.config.get("volume")
+        # Zuletzt eingestellte Lautstärke, wird beim Beenden gespeichert
+        self._volume: Optional[int] = (
+            max(0, min(130, int(volume)))
+            if isinstance(volume, (int, float)) and not isinstance(volume, bool)
+            else None
+        )
 
     @property
     def main(self):
@@ -525,6 +607,9 @@ class JellyfinClientLite(App):
             )
             return False
         self.player.set_http_headers(self.client.stream_headers())
+        # Lautstärke vom letzten Mal (bzw. vor einem mpv-Absturz) wiederherstellen
+        if self._volume is not None:
+            self.player.set_volume(self._volume)
         return True
 
     def _restart_player(self) -> None:
@@ -701,7 +786,10 @@ class JellyfinClientLite(App):
         pos, dur, paused = self.player.position, self.player.duration, self.player.is_paused
         self.main.query_one(SeekBar).set_progress(pos, dur)
         self.main.query_one("#btn-play", Control).set_label("▶" if paused else "⏸")
-        self.main.query_one(VolumeBar).set_volume(self.player.volume)
+        volume = self.player.volume
+        self.main.query_one(VolumeBar).set_volume(volume)
+        if isinstance(volume, (int, float)) and volume > 0:
+            self._volume = round(volume)
         if self.presence and self.config.get("discord_presence", True) and self.current_index >= 0:
             self.presence.update(self.queue[self.current_index], pos, dur, paused)
         if self.reporter and self.config.get("report_playback", True) and self.current_index >= 0:
@@ -869,11 +957,11 @@ class JellyfinClientLite(App):
         self._apply_view()
 
     def action_toggle_lyrics(self) -> None:
-        if not isinstance(self.screen, SettingsScreen):
+        if not isinstance(self.screen, ModalScreen):
             self._toggle_setting("show_lyrics")
 
     def action_toggle_cover(self) -> None:
-        if isinstance(self.screen, SettingsScreen):
+        if isinstance(self.screen, ModalScreen):
             return
         if not cover_supported():
             self.notify(t("Für Cover fehlt Pillow:  pip install pillow"), severity="warning")
@@ -1025,7 +1113,7 @@ class JellyfinClientLite(App):
         )
 
     def action_search(self) -> None:
-        if not self.all_tracks or isinstance(self.screen, SettingsScreen):
+        if not self.all_tracks or isinstance(self.screen, ModalScreen):
             return
         search = self.main.query_one("#search", Input)
         if self.focused is search:
@@ -1037,7 +1125,7 @@ class JellyfinClientLite(App):
     def action_show_album(self) -> None:
         """Zeigt das Album des markierten Titels, in Titelreihenfolge. Spielen
         klappt wie bei Suchtreffern, Esc führt zurück zur ganzen Bibliothek."""
-        if not self.shown or isinstance(self.screen, SettingsScreen):
+        if not self.shown or isinstance(self.screen, ModalScreen):
             return
         table = self.main.query_one(TrackTable)
         track = self.shown[table.cursor_row]
@@ -1106,7 +1194,7 @@ class JellyfinClientLite(App):
                 self.main.query_one(TrackTable).move_cursor(row=self.current_index)
 
     def action_settings(self) -> None:
-        if isinstance(self.screen, SettingsScreen):
+        if isinstance(self.screen, ModalScreen):
             return
         current = {
             "autoplay": self.config.get("autoplay", True),
@@ -1151,7 +1239,24 @@ class JellyfinClientLite(App):
             self.player.change_volume(-5)
             self._refresh_status()
 
+    def action_help(self) -> None:
+        if not isinstance(self.screen, ModalScreen):
+            self.push_screen(HelpScreen())
+
+    def _remember_volume(self) -> None:
+        """Lautstärke für den nächsten Start merken - nur wenn sie sich geändert hat,
+        damit die Config nicht bei jedem Beenden neu geschrieben wird."""
+        if self._volume is None or self._volume == self.config.get("volume", 100):
+            return
+        self.config["volume"] = self._volume
+        try:
+            if self._save_config:
+                self._save_config()
+        except OSError:
+            pass  # beim Beenden kann niemand mehr eine Meldung lesen
+
     def on_unmount(self) -> None:
+        self._remember_volume()
         if self.now_playing:
             self.now_playing.clear()
         if self.presence:

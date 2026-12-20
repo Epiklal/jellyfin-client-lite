@@ -212,12 +212,14 @@ current track.
 | `l` | show / hide lyrics |
 | `c` | show / hide cover |
 | `s` | settings |
+| `?` / `F1` | show all keys |
 | `+` / `-` | volume (`=` works too) |
 | `↑` `↓` `Enter` | pick a track from the list |
 | `q` | quit |
 
+The footer only lists the most important keys, `?` shows all of them.
 Everything at the bottom is clickable as well, including the key hints in
-the footer.
+the footer. The volume is remembered for the next start.
 
 ## Media keys and the desktop widget
 

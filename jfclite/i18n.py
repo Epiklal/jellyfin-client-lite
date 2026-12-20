@@ -65,7 +65,6 @@ EN = {
     ),
     "Speichern fehlgeschlagen: {error}": "Saving failed: {error}",
     # Tastenkürzel
-    "Nächster Titel": "Next track",
     "Vorheriger Titel": "Previous track",
     "Neu mischen": "Reshuffle",
     "Suche": "Search",
@@ -74,6 +73,24 @@ EN = {
     "Lauter": "Louder",
     "Leiser": "Quieter",
     "Beenden": "Quit",
+    "Alle Tasten": "All keys",
+    "Hilfe": "Help",
+    # Hilfe
+    "Schließen": "Close",
+    "Leertaste": "Space",
+    "Abspielen / Pause": "Play / pause",
+    "Nächster / vorheriger Titel": "Next / previous track",
+    "10 Sekunden zurück / vor": "Back / forward 10 seconds",
+    "Lauter / leiser": "Louder / quieter",
+    "Titel auswählen und abspielen": "Pick a track and play it",
+    "Suchen (Titel, Interpret, Album)": "Search (title, artist, album)",
+    "Album des markierten Titels zeigen": "Show the album of the selected track",
+    "Zurück zur ganzen Bibliothek": "Back to the whole library",
+    "Alles neu mischen": "Reshuffle everything",
+    "Songtext / Cover ein- und ausblenden": "Show / hide lyrics and cover",
+    "Unten ist alles auch anklickbar.  Esc = schließen": (
+        "Everything at the bottom is clickable too.  Esc = close"
+    ),
     # Hauptansicht
     "Suche in Titel, Interpret, Album ...": "Search title, artist, album ...",
     "Enter = zur Liste, Esc = schließen": "Enter = to the list, Esc = close",
