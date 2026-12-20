@@ -37,6 +37,8 @@
       <li xml:lang="de">Zeigt auf Wunsch in Discord an, was du hörst</li>
       <li>KDE Plasma panel widget with the current lyric line, progress and controls</li>
       <li xml:lang="de">KDE-Plasma-Widget für die Taskleiste mit Songtextzeile, Fortschritt und Steuerung</li>
+      <li>Remote control: play on your other devices, or control this player from them</li>
+      <li xml:lang="de">Fernsteuerung: auf deinen anderen Geräten abspielen oder den Player von dort steuern</li>
     </ul>
   </description>
 
@@ -73,6 +75,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.4.0" date="2026-12-20">
+      <description>
+        <p>Remote control between devices: press g to play on another PC, the phone app or Jellyfin Web, or to move the current track there. Other devices can control this player too (a switch in the settings turns that off). Also new: a window with all keys (? or F1), the volume is remembered, a separate lyrics window with cover and controls, and the library reloads by itself when the server has rescanned it.</p>
+      </description>
+    </release>
     <release version="0.3.6" date="2026-12-01">
       <description>
         <p>New KDE Plasma panel widget: the current lyric line glides along in the taskbar with a progress bar below it, and a click opens a window with the whole lyrics, cover, seek bar and controls.</p>
