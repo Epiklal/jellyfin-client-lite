@@ -8,6 +8,7 @@ from textual.widgets import Button, Input, Select, Static, Switch
 from jfclite import app as app_module
 from jfclite.app import DevicesScreen, JellyfinClientLite, SettingsScreen, TrackTable
 from jfclite.client import RemoteSession, Track
+from jfclite.i18n import t
 from jfclite.nowplaying import NowPlayingFile
 
 
@@ -935,7 +936,8 @@ def test_play_command_plays_the_sent_tracks(recording_player):
         assert [t.id for t in app.queue] == ["a3", "a1", "b1"]
         assert app.current_index == 1 and loaded_ids(app) == ["a1"]
         assert shown_ids(app) == ["a3", "a1", "b1"]
-        assert "anderen Gerät" in str(table_of(app).border_title)
+        # t(): die Tests laufen in der CI mit englischer Systemsprache
+        assert t("Von einem anderen Gerät gestartet") in str(table_of(app).border_title)
         # Pausiert gewesen? Ein Abspielbefehl spielt trotzdem
         assert ("pause", False) in app.player.calls
 
