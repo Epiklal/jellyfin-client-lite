@@ -678,6 +678,14 @@ def test_remote_sessions_leave_out_this_player_and_broken_entries():
     assert session.calls[0][2]["params"] == {"ControllableByUserId": "user-1"}
 
 
+def test_remote_sessions_leave_out_devices_without_audio():
+    tv = {**SESSION_JSON, "Id": "tv", "DeviceId": "tv", "PlayableMediaTypes": ["Video"]}
+    both = {**SESSION_JSON, "Id": "both", "DeviceId": "both", "PlayableMediaTypes": ["Video", "Audio"]}
+    unknown = {**SESSION_JSON, "Id": "unknown", "DeviceId": "unknown", "PlayableMediaTypes": []}
+    client, _ = logged_in_client({"/Sessions": FakeResponse(data=[tv, both, unknown])})
+    assert [s.id for s in client.remote_sessions()] == ["both", "unknown"]
+
+
 def test_commands_go_to_the_session_of_the_other_device():
     ok = FakeResponse(204)
     client, session = logged_in_client(

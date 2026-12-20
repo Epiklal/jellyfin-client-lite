@@ -233,7 +233,9 @@ the footer. The volume is remembered for the next start.
 Press `g` or click *Device: here* at the bottom. The list shows your other
 devices that are online right now: other PCs running this player, the phone
 app, and any other Jellyfin app logged in to your account that accepts remote
-control.
+control. Devices logged in as a different Jellyfin user only show up if your
+user may control others (*Allow remote control of other users* in the user
+settings of the Jellyfin dashboard).
 
 - `Enter` controls the selected device. The player then shows what plays
   there, and `Space`, `n` / `p`, the arrow keys, the volume and the timeline

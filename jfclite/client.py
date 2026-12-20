@@ -503,6 +503,9 @@ class JellyfinClient:
         for data in resp.json():
             if not isinstance(data, dict) or not data.get("Id") or data.get("DeviceId") == DEVICE_ID:
                 continue
+            types = data.get("PlayableMediaTypes") or []
+            if isinstance(types, list) and types and "Audio" not in types:
+                continue  # z. B. ein Fernseher, der nur Videos abspielt
             try:
                 sessions.append(RemoteSession.from_json(data))
             except (KeyError, TypeError, ValueError, AttributeError):
