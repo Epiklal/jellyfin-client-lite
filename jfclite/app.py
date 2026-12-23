@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from typing import Callable, List, Optional, Tuple
 
+import requests
 from rich.markup import escape
 from rich.text import Text
 from textual.actions import SkipAction
@@ -36,6 +37,7 @@ from .client import (
     sorted_tracks,
 )
 from .discord import DiscordPresence
+from .downloads import Downloader, Plan, Result, fmt_size, make_plan, target_dir
 from .remote import CommandQueue, RemoteReceiver
 from .reporting import PlaybackReporter
 from .i18n import t
@@ -66,6 +68,8 @@ MAX_REMOTE_TRACKS = 100
 POLL_INTERVAL = 2.0
 # So oft hintereinander darf das gesteuerte Gerät in der Liste fehlen
 MAX_TARGET_MISSES = 3
+# Ab dieser Größe (Bytes) fragt der Download vorher nach
+CONFIRM_DOWNLOAD = 1_000_000_000
 
 CSS = f"""
 Screen {{
@@ -351,6 +355,55 @@ DevicesScreen {{
     color: $text-muted;
     margin-top: 1;
 }}
+
+DownloadScreen, ConfirmScreen {{
+    align: center middle;
+}}
+
+#download, #confirm {{
+    width: 70;
+    max-width: 100%;
+    height: auto;
+    max-height: 100%;
+    border: round {ACCENT};
+    padding: 0 1;
+    background: $surface;
+}}
+
+#download-title, #confirm-title {{
+    color: {ACCENT};
+    text-style: bold;
+    margin-bottom: 1;
+}}
+
+#download-list {{
+    height: auto;
+    background: transparent;
+}}
+
+#download-list > ListItem {{
+    padding: 0 1;
+    background: transparent;
+}}
+
+#download-list > ListItem.-highlight {{
+    background: {ACCENT} 30%;
+}}
+
+#download-folder {{
+    color: $text-muted;
+    margin-top: 1;
+}}
+
+#confirm-buttons {{
+    height: auto;
+    margin-top: 1;
+    align-horizontal: right;
+}}
+
+#confirm-buttons Button {{
+    margin-left: 1;
+}}
 """
 
 START_MODES = [(t("Zufällig gemischt"), "shuffle"), (t("Sortiert (Interpret, Album)"), "sorted")]
@@ -466,6 +519,7 @@ HELP_KEYS = [
     ("Esc", t("Zurück zur ganzen Bibliothek")),
     ("r", t("Alles neu mischen")),
     ("l  /  c", t("Songtext / Cover ein- und ausblenden")),
+    ("d", t("Herunterladen: Titel, Album oder alles")),
     ("g", t("Geräte: anderes Gerät steuern")),
     ("s", t("Einstellungen")),
     ("q", t("Beenden")),
@@ -637,6 +691,67 @@ class DevicesScreen(ModalScreen[Optional[Tuple[str, Optional[RemoteSession]]]]):
         self.dismiss(("transfer", self._chosen()))
 
 
+class DownloadScreen(ModalScreen[Optional[str]]):
+    """Was heruntergeladen werden soll; Ergebnis ist der Schlüssel der Auswahl."""
+
+    AUTO_FOCUS = "#download-list"
+    BINDINGS = [
+        ("escape", "dismiss(None)", t("Schließen")),
+        ("d", "dismiss(None)", t("Schließen")),
+    ]
+
+    def __init__(self, choices: List[Tuple[str, str]], folder: str) -> None:
+        super().__init__()
+        self._choices = choices
+        self._folder = folder
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="download"):
+            yield Label(t("Herunterladen"), id="download-title")
+            yield ListView(
+                *(
+                    ListItem(Static(Text(label, no_wrap=True, overflow="ellipsis")))
+                    for _, label in self._choices
+                ),
+                id="download-list",
+            )
+            yield Static(
+                t("Ordner: {path}", path=self._folder)
+                + "\n"
+                + t("Enter = herunterladen, Esc = schließen"),
+                id="download-folder",
+                markup=False,
+            )
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        event.stop()
+        index = event.list_view.index
+        if index is not None:
+            self.dismiss(self._choices[index][0])
+
+
+class ConfirmScreen(ModalScreen[bool]):
+    """Rückfrage vor einem großen Download."""
+
+    AUTO_FOCUS = "#yes"
+    BINDINGS = [("escape", "dismiss(False)", t("Abbrechen"))]
+
+    def __init__(self, message: str) -> None:
+        super().__init__()
+        self._message = message
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="confirm"):
+            yield Label(t("Herunterladen"), id="confirm-title")
+            yield Static(self._message, id="confirm-text", markup=False)
+            with Horizontal(id="confirm-buttons"):
+                yield Button(t("Abbrechen"), id="no")
+                yield Button(t("Herunterladen"), id="yes", variant="primary")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self.dismiss(event.button.id == "yes")
+
+
 class JellyfinClientLite(App):
     CSS = CSS
     TITLE = NAME
@@ -668,6 +783,7 @@ class JellyfinClientLite(App):
         # In der Fußzeile kein Platz mehr (80 Spalten) - dafür gibt es den
         # Knopf "Gerät: ..." neben der Lautstärke
         Binding("g", "devices", t("Geräte"), show=False),
+        Binding("d", "download", t("Herunterladen"), show=False),
         ("q", "quit", t("Beenden")),
     ]
 
@@ -728,6 +844,8 @@ class JellyfinClientLite(App):
         self._polling = False
         self._devices_screen: Optional[DevicesScreen] = None
         self._commands: Optional[CommandQueue] = None
+        self.downloader = Downloader(client)
+        self._planning = False  # Größe des nächsten Downloads wird gerade abgefragt
         volume = self.config.get("volume")
         # Zuletzt eingestellte Lautstärke, wird beim Beenden gespeichert
         self._volume: Optional[int] = (
@@ -757,7 +875,7 @@ class JellyfinClientLite(App):
                 search.border_subtitle = t("Enter = zur Liste, Esc = schließen")
                 yield search
                 table = TrackTable(id="tracks", cursor_type="row")
-                table.border_subtitle = t("Klick oder Enter = abspielen")
+                table.border_subtitle = t("Klick/Enter = abspielen, d = herunterladen")
                 yield table
             with Vertical(id="side"):
                 with Vertical(id="queue-panel"):
@@ -798,6 +916,7 @@ class JellyfinClientLite(App):
         self._start_loading()
         self.set_interval(1.0, self._tick)
         self.set_interval(POLL_INTERVAL, self._poll_sessions)
+        self.set_interval(1.0, self._show_download)
         self._apply_remote_setting()
 
     def _np_title(self, text) -> None:
@@ -1850,7 +1969,7 @@ class JellyfinClientLite(App):
 
     def _show_local_mode(self) -> None:
         self.main.query_one("#now-playing").border_title = ""
-        self.main.query_one(TrackTable).border_subtitle = t("Klick oder Enter = abspielen")
+        self.main.query_one(TrackTable).border_subtitle = t("Klick/Enter = abspielen, d = herunterladen")
         self.main.query_one("#btn-device", Control).set_label(self._device_label())
         self.main.query_one("#np-title", Static).update(self._local_np[0])
         self.main.query_one("#np-sub", Static).update(self._local_np[1])
@@ -2097,6 +2216,155 @@ class JellyfinClientLite(App):
         self._send(lambda: self.client.send_volume(session_id, volume))
         self._render_target()
 
+    # --- Herunterladen ---
+
+    def action_download(self) -> None:
+        if not self.all_tracks or isinstance(self.screen, ModalScreen):
+            return
+        choices: List[Tuple[str, str]] = []
+        lists: dict = {}
+
+        def offer(key: str, label: str, tracks: List[Track]) -> None:
+            choices.append((key, label))
+            lists[key] = tracks
+
+        row = self.main.query_one(TrackTable).cursor_row
+        if 0 <= row < len(self.shown):
+            track = self.shown[row]
+            offer("track", t("Titel: {name}", name=f"{track.title} – {track.artist}"), [track])
+            if track.album:
+                others = [hit for hit in self.all_tracks if hit.id != track.id]
+                hits = album_tracks(others + [track], track)
+                offer("album", f"Album: {track.album} ({len(hits)})", hits)
+        # Suchtreffer oder von einem anderen Gerät geschickte Titel
+        if self.shown and self._album_name is None and len(self.shown) < len(self.all_tracks):
+            shown = list(self.shown)
+            offer("shown", t("Alle Titel in der Liste ({n})", n=len(shown)), shown)
+        everything = sorted_tracks(self.all_tracks)
+        offer("all", t("Ganze Bibliothek ({n} Titel)", n=len(everything)), everything)
+        status = self.downloader.status
+        if status:
+            choices.append(
+                ("cancel", t("Download abbrechen ({done}/{total})", done=status.done, total=status.total))
+            )
+        folder = target_dir(self.config.get("download_dir"))
+
+        def done(key: Optional[str]) -> None:
+            if key == "cancel":
+                self.downloader.cancel()
+            elif key is not None:
+                self._plan_download(lists[key], folder)
+
+        self.push_screen(DownloadScreen(choices, str(folder)), done)
+
+    def _plan_download(self, tracks: List[Track], folder) -> None:
+        if self._planning:
+            self.notify(t("Der letzte Download wird noch vorbereitet."))
+            return
+        self._planning = True
+        if len(tracks) > 100:
+            self.notify(t("Frage die Dateigrößen ab ..."))
+        library = self.all_tracks
+
+        def work() -> None:
+            try:
+                plan, error = make_plan(self.client, tracks, library, folder), None
+            except Exception as exc:
+                plan, error = None, exc
+            try:
+                self.call_from_thread(self._on_download_plan, plan, error)
+            except Exception:
+                pass  # App wird gerade beendet
+
+        self.run_worker(work, thread=True, exit_on_error=False)
+
+    def _on_download_plan(self, plan: Optional[Plan], error: Optional[Exception]) -> None:
+        self._planning = False
+        if plan is None:
+            self._download_failed(error)
+            return
+        if plan.missing:
+            self.notify(
+                t("{n} Titel gibt es auf dem Server nicht mehr.", n=plan.missing), severity="warning"
+            )
+        if not plan.items:
+            if plan.present:
+                self.notify(t("Schon heruntergeladen."))
+            return
+        if plan.size + self.downloader.pending_bytes > plan.free:
+            self.notify(
+                t(
+                    "Zu wenig Platz: {size} nötig, {free} frei.",
+                    size=fmt_size(plan.size + self.downloader.pending_bytes),
+                    free=fmt_size(plan.free),
+                ),
+                severity="error",
+                timeout=10,
+            )
+            return
+        if plan.size < CONFIRM_DOWNLOAD:
+            self._start_download(plan)
+            return
+        message = t(
+            "{n} Titel, {size} ({free} frei)",
+            n=len(plan.items), size=fmt_size(plan.size), free=fmt_size(plan.free),
+        )
+        if plan.present:
+            message += "\n" + t("{n} Titel sind schon da und werden übersprungen.", n=plan.present)
+        message += "\n" + t("Ordner: {path}", path=plan.folder)
+        self.push_screen(ConfirmScreen(message), lambda ok: self._start_download(plan) if ok else None)
+
+    def _start_download(self, plan: Plan) -> None:
+        added = self.downloader.add(plan)
+        if added is None:
+            self.notify(t("Der letzte Download wird noch abgebrochen. Gleich noch einmal versuchen."))
+        elif added:
+            self.notify(t("Lade {n} Titel herunter ...", n=added))
+        else:
+            self.notify(t("Wird schon heruntergeladen."))
+        self._show_download()
+
+    def _show_download(self) -> None:
+        """Fortschritt oben in der Titelzeile, am Ende eine Meldung."""
+        if not self.is_running:
+            return
+        status = self.downloader.status
+        self.sub_title = f"⬇ {status.done}/{status.total} · {status.percent} %" if status else ""
+        result = self.downloader.take_result()
+        if result:
+            self._on_download_result(result)
+
+    def _on_download_result(self, result: Result) -> None:
+        if result.saved:
+            self.notify(
+                t("{n} Titel heruntergeladen nach {path}", n=result.saved, path=escape(str(result.folder))),
+                timeout=10,
+            )
+        if result.cancelled:
+            self.notify(t("Download abgebrochen."))
+        elif result.aborted:
+            self._download_failed(result.error)
+        elif result.failed:
+            self.notify(
+                t(
+                    "{n} Titel ließen sich nicht herunterladen: {error}",
+                    n=result.failed, error=escape(str(result.error)),
+                ),
+                severity="warning",
+                timeout=10,
+            )
+
+    def _download_failed(self, error: Optional[Exception]) -> None:
+        response = getattr(error, "response", None)
+        if isinstance(error, requests.HTTPError) and response is not None and response.status_code == 403:
+            message = t(
+                "Dein Jellyfin-Benutzer darf nichts herunterladen. Das lässt sich im "
+                "Dashboard bei den Benutzern erlauben."
+            )
+        else:
+            message = t("Download fehlgeschlagen: {error}", error=escape(str(error)))
+        self.notify(message, severity="error", timeout=10)
+
     def action_help(self) -> None:
         if not isinstance(self.screen, ModalScreen):
             self.push_screen(HelpScreen())
@@ -2120,6 +2388,7 @@ class JellyfinClientLite(App):
             self.remote.close()
         if self._commands:
             self._commands.close()
+        self.downloader.close()
         if self.now_playing:
             self.now_playing.clear()
         if self.presence:

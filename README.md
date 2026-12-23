@@ -32,6 +32,8 @@ interface plus ~70 MB for mpv, and about 0.3 % of one CPU core while playing.
   server (synced lyrics highlight the current line); both can be switched off
 - search (`/`) across title, artist and album, and a settings dialog (`s`)
 - jump to the album of the selected track (`a`), in track order
+- [download](#downloads) a track, an album, search results or your whole
+  library as the original files (`d`)
 - [remote control](#remote-control): play on another device of your account,
   move what's playing from one device to another, or let other devices
   control this one
@@ -218,6 +220,7 @@ current track.
 | `l` | show / hide lyrics |
 | `c` | show / hide cover |
 | `s` | settings |
+| `d` | download: track, album, search results or everything ([Downloads](#downloads)) |
 | `g` | devices: control another device ([Remote control](#remote-control)) |
 | `?` / `F1` | show all keys |
 | `+` / `-` | volume (`=` works too) |
@@ -227,6 +230,32 @@ current track.
 The footer only lists the most important keys, `?` shows all of them.
 Everything at the bottom is clickable as well, including the key hints in
 the footer. The volume is remembered for the next start.
+
+## Downloads
+
+Press `d` and pick what to download: the selected track, its album, all tracks
+in the list (after a search) or the whole library. From 1 GB on, the player
+shows the size and the free space and asks first.
+
+You get the original files from the server, one at a time, sorted into
+`Artist/Album/05 Title.flac` inside a `Jellyfin` folder in your music folder.
+For another place, add it to the config (on Windows with forward slashes):
+
+```json
+"download_dir": "~/Music/From my server"
+```
+
+The progress is in the line at the top, and music keeps playing meanwhile. Press
+`d` again to add more or to cancel. Quitting the player stops the download. To
+continue, pick the same thing again: files that are already there with the same
+size are skipped. A different file with the same name isn't overwritten, the
+new one gets a `(2)`.
+
+The player itself still streams from the server and needs it to start. The
+downloaded files are for other players, a USB stick and so on.
+
+Your Jellyfin user needs the permission to download media (user settings in
+the Jellyfin dashboard).
 
 ## Remote control
 

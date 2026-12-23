@@ -97,7 +97,7 @@ EN = {
     # Hauptansicht
     "Suche in Titel, Interpret, Album ...": "Search title, artist, album ...",
     "Enter = zur Liste, Esc = schließen": "Enter = to the list, Esc = close",
-    "Klick oder Enter = abspielen": "Click or Enter = play",
+    "Klick/Enter = abspielen, d = herunterladen": "Click/Enter = play, d = download",
     "Lade Bibliothek ...": "Loading library ...",
     "⇄ Mischen": "⇄ Shuffle",
     "Titel": "Title",
@@ -304,4 +304,34 @@ EN = {
     "Wiedergabe läuft jetzt auf {device}.": "Playback continues on {device}.",
     "{device} ist nicht mehr erreichbar.": "{device} can't be reached anymore.",
     "Befehl kam nicht an: {error}": "Command didn't get through: {error}",
+    # Herunterladen
+    "Herunterladen": "Download",
+    "Herunterladen: Titel, Album oder alles": "Download: track, album or everything",
+    "Ordner: {path}": "Folder: {path}",
+    "Enter = herunterladen, Esc = schließen": "Enter = download, Esc = close",
+    "Titel: {name}": "Track: {name}",
+    "Alle Titel in der Liste ({n})": "All tracks in the list ({n})",
+    "Ganze Bibliothek ({n} Titel)": "Whole library ({n} tracks)",
+    "Download abbrechen ({done}/{total})": "Cancel download ({done}/{total})",
+    "Der letzte Download wird noch vorbereitet.": "The last download is still being prepared.",
+    "Der letzte Download wird noch abgebrochen. Gleich noch einmal versuchen.": (
+        "The last download is still being cancelled. Try again in a moment."
+    ),
+    "Frage die Dateigrößen ab ...": "Asking for the file sizes ...",
+    "{n} Titel gibt es auf dem Server nicht mehr.": "{n} tracks no longer exist on the server.",
+    "Schon heruntergeladen.": "Already downloaded.",
+    "Zu wenig Platz: {size} nötig, {free} frei.": "Not enough space: {size} needed, {free} free.",
+    "{n} Titel, {size} ({free} frei)": "{n} tracks, {size} ({free} free)",
+    "{n} Titel sind schon da und werden übersprungen.": "{n} tracks are already there and get skipped.",
+    "Lade {n} Titel herunter ...": "Downloading {n} tracks ...",
+    "Wird schon heruntergeladen.": "Already being downloaded.",
+    "{n} Titel heruntergeladen nach {path}": "{n} tracks downloaded to {path}",
+    "Download abgebrochen.": "Download cancelled.",
+    "{n} Titel ließen sich nicht herunterladen: {error}": "{n} tracks couldn't be downloaded: {error}",
+    "Dein Jellyfin-Benutzer darf nichts herunterladen. Das lässt sich im "
+    "Dashboard bei den Benutzern erlauben.": (
+        "Your Jellyfin user isn't allowed to download. You can change that for "
+        "the user in the dashboard."
+    ),
+    "Download fehlgeschlagen: {error}": "Download failed: {error}",
 }

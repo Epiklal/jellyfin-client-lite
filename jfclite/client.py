@@ -12,7 +12,7 @@ import time
 import uuid
 from dataclasses import astuple, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 import requests
 
@@ -93,6 +93,20 @@ def _drop_foreign_album_covers(tracks: List["Track"]) -> None:
     for track in tracks:
         if track.cover_id == track.album_id and len(names[track.album_id]) > 1:
             track.cover_id = ""
+
+
+def _file_info(item: dict) -> Tuple[int, str]:
+    """(Größe in Bytes oder 0, Dateiendung) der Originaldatei eines Titels."""
+    source = (item.get("MediaSources") or [{}])[0]
+    suffix = re.search(r"\.(\w{1,5})$", source.get("Path") or "")
+    # Ohne Pfad bleibt das Format, bei MP4 eine Liste: "mov,mp4,m4a,3gp,3g2,mj2"
+    formats = (source.get("Container") or item.get("Container") or "").lower().split(",")
+    extension = suffix.group(1).lower() if suffix else "m4a" if "m4a" in formats else formats[0]
+    size = source.get("Size")
+    return (
+        size if isinstance(size, int) and size > 0 else 0,
+        extension if re.fullmatch(r"\w{1,5}", extension) else "audio",
+    )
 
 
 def track_from_item(item: dict) -> "Track":
@@ -322,6 +336,46 @@ class JellyfinClient:
             for item in resp.json().get("Items", []):
                 found[item["Id"]] = track_from_item(item)
         return found
+
+    def fetch_files(self, ids: List[str]) -> Dict[str, Tuple[int, str]]:
+        """Größe und Dateiendung der Originaldateien (für den Download). Titel,
+        die es auf dem Server nicht mehr gibt, fehlen im Ergebnis."""
+        found: Dict[str, Tuple[int, str]] = {}
+        for start in range(0, len(ids), 100):
+            resp = self._session.get(
+                f"{self.server_url}/Users/{self.resolve_user_id()}/Items",
+                params={
+                    "Ids": ",".join(ids[start : start + 100]),
+                    "IncludeItemTypes": "Audio",
+                    "Fields": "MediaSources",
+                    "EnableImages": "false",
+                    "EnableUserData": "false",
+                },
+                timeout=(15, 60),
+            )
+            resp.raise_for_status()
+            for item in resp.json().get("Items", []):
+                found[item["Id"]] = _file_info(item)
+        return found
+
+    def download(self, track_id: str) -> Iterator[bytes]:
+        """Originaldatei stückweise. Über /Download statt über den Stream: so
+        gilt, ob der Benutzer laut Server überhaupt herunterladen darf (403)."""
+        with self._session.get(
+            f"{self.server_url}/Items/{track_id}/Download",
+            headers={"Accept-Encoding": "identity"},
+            stream=True,
+            timeout=(15, 60),
+        ) as resp:
+            resp.raise_for_status()
+            expected = resp.headers.get("Content-Length", "")
+            received = 0
+            for chunk in resp.iter_content(256 * 1024):
+                received += len(chunk)
+                yield chunk
+            # requests meldet eine zu früh beendete Übertragung nicht immer selbst
+            if expected.isdigit() and received != int(expected):
+                raise requests.ConnectionError(f"{received} / {expected} Bytes")
 
     def load_cache(self) -> Optional[Tuple[List[Track], str]]:
         """Titel-Liste vom letzten Laden (gleicher Server/Benutzer) und wann sie
