@@ -71,7 +71,7 @@ def _ask_server(default: str) -> JellyfinClient:
         client = JellyfinClient(url)
         try:
             info = client.server_info()
-        except requests.RequestException as exc:
+        except (requests.RequestException, ValueError) as exc:  # ValueError: "192.168.1..10"
             print(t("  Keine Verbindung zu {url}: {error}", url=url, error=type(exc).__name__))
             print(t("  Adresse und Port prüfen (Jellyfin nutzt meist :8096).\n"))
             continue

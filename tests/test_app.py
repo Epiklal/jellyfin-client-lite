@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+import requests
 from textual.widgets import Button, Input, Select, Static, Switch
 
 from jfclite import app as app_module
@@ -120,7 +121,7 @@ def fake_player(monkeypatch):
 
 def run_app(
     scenario, tracks=TRACKS, config=None, save_config=None, size=(80, 24), presence=None,
-    reporter=None, now_playing=None, client=None, remote=None,
+    reporter=None, now_playing=None, client=None, remote=None, notifications=False,
 ):
     """Startet die App headless, wartet auf die Bibliothek und führt `scenario` aus."""
 
@@ -130,7 +131,7 @@ def run_app(
             client or FakeClient(tracks), presence, settings, save_config, reporter, now_playing,
             remote=remote,
         )
-        async with app.run_test(size=size) as pilot:
+        async with app.run_test(size=size, notifications=notifications) as pilot:
             for _ in range(200):
                 if app.all_tracks:
                     break
@@ -318,6 +319,16 @@ def test_settings_save_updates_and_stores_the_config():
         assert saved == [True]
 
     run_app(scenario, save_config=lambda: saved.append(True))
+
+
+def test_settings_open_with_an_unknown_start_mode():
+    # Von Hand eingetragen; die Auswahlliste kennt nur "shuffle" und "sorted"
+    async def scenario(app, pilot):
+        await pilot.press("s")
+        await pilot.pause()
+        assert app.screen.query_one("#set-start-mode", Select).value == "sorted"
+
+    run_app(scenario, config={"start_mode": "random"})
 
 
 def test_settings_cancel_changes_nothing():
@@ -662,6 +673,40 @@ def test_halt_reloads_a_rescanned_library_and_plays_on():
     run_app(scenario, client=client)
 
 
+def test_library_that_was_empty_last_time_starts_playing():
+    # Letztes Mal fehlte z.B. die Platte am Server: gemerkt ist eine leere Liste
+    client = RescannedClient([], TRACKS)
+    client.library_changed = lambda tracks, since: True
+
+    async def scenario(app, pilot):
+        assert app.player is not None
+        assert app.current_index == 0 and len(app.player.loaded) == 1
+        assert "♪" in str(app._local_np[0])
+
+    run_app(scenario, client=client, config={"autoplay": True})
+
+
+def test_library_update_keeps_an_open_search():
+    rescanned = TRACKS + [track("neu", "Einsam", "Album N")]
+
+    async def scenario(app, pilot):
+        app._play_track(0)
+        await pilot.press("slash", *"ein")
+        await pilot.pause(0.3)
+        app._on_library_updated(rescanned)
+        await pilot.pause(0.3)
+        search = app.main.query_one("#search", Input)
+        assert app.focused is search and search.value == "ein"
+        await pilot.press("s")  # weitertippen, statt die Einstellungen zu öffnen
+        await pilot.pause(0.3)
+        assert search.value == "eins"
+        assert sorted(shown_ids(app)) == ["a1", "neu"]
+        await pilot.press("escape")
+        assert len(shown_ids(app)) == len(rescanned)
+
+    run_app(scenario)
+
+
 def test_halt_stays_halted_when_the_library_is_unchanged():
     async def scenario(app, pilot):
         app._play_track(0)
@@ -962,6 +1007,49 @@ def test_play_command_with_position_waits_for_the_track(recording_player):
     run_app(scenario, remote=remote)
 
 
+def test_pause_while_waiting_for_the_position_holds(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await remote.send("Play", {"ItemIds": ["a2"], "StartPositionTicks": 615_000_000})
+        await remote.send("Playstate", {"Command": "Pause"})
+        await remote.send("Playstate", {"Command": "Seek", "SeekPositionTicks": 700_000_000})
+        player = app.player
+        player.duration = 180.0
+        player.get_property = lambda name: "http://jelly.test/a2" if name == "path" else None
+        await pilot.pause(0.3)
+        assert [c for c in player.calls if c[0] == "seek"] == [("seek", 70.0, False)]
+        assert player.is_paused
+
+    run_app(scenario, remote=remote)
+
+
+def test_next_track_does_not_wait_for_the_position_of_the_last(recording_player):
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await remote.send("Play", {"ItemIds": ["a2", "a3"], "StartPositionTicks": 615_000_000})
+        assert app.player.is_paused
+        await pilot.press("n")
+        assert loaded_ids(app) == ["a2", "a3"]
+        assert not app.player.is_paused
+
+    run_app(scenario, remote=remote)
+
+
+def test_choosing_a_track_plays_it_even_after_a_pause(recording_player):
+    async def scenario(app, pilot):
+        app._play_track(0)
+        app.player.play_pause(True)
+        await select_row(app, pilot, "a3")
+        await pilot.press("enter")
+        await pilot.pause()
+        assert loaded_ids(app)[-1] == "a3"
+        assert not app.player.is_paused
+
+    run_app(scenario)
+
+
 class FetchingClient(FakeClient):
     def __init__(self, tracks):
         super().__init__(tracks)
@@ -1059,9 +1147,36 @@ def test_volume_mute_and_messages(recording_player):
             ("volume", 42), ("change_volume", -5), ("mute", None), ("mute", True),
         ]
         assert notes and "Hallo" in notes[-1] and "\x1b" not in notes[-1]
-        assert "\\[b]" in notes[-1] or "[b]" not in notes[-1]  # kein Markup vom anderen Gerät
 
     run_app(scenario, remote=remote)
+
+
+def visible_toasts(app):
+    return [str(toast.render()) for toast in app.screen.query("Toast")]
+
+
+@pytest.mark.parametrize("text", ["[b]fett[/b]", "[/b]", "Pfad [/", "[Errno 111] x", "[fd00::1]:8096"])
+def test_brackets_from_other_devices_are_no_markup(text):
+    # "[/b]" allein ließ die App mit einem MarkupError abstürzen
+    remote = FakeRemote()
+
+    async def scenario(app, pilot):
+        await remote.send("GeneralCommand", {"Name": "DisplayMessage", "Arguments": {"Header": text, "Text": text}})
+        await pilot.pause(0.1)
+        assert f"{text}\n{text}" in visible_toasts(app)
+
+    run_app(scenario, remote=remote, notifications=True)
+
+
+def test_error_messages_leave_out_the_address():
+    # In der Adresse stehen bis zu hundert Titel-IDs
+    url = "http://jelly.test/Items?Ids=" + "a" * 3000
+    assert len(app_module._error_text(requests.ConnectionError(f"Max retries exceeded with url: {url}"))) < 60
+    response = requests.Response()
+    response.status_code, response.reason = 500, "Internal Server Error"
+    error = requests.HTTPError(f"500 Server Error for url: {url}", response=response)
+    assert app_module._error_text(error) == "500 Internal Server Error"
+    assert app_module._error_text(OSError("Platte voll")) == "Platte voll"
 
 
 # --- Fernsteuerung: dieser Player steuert ein anderes Gerät -------------------
@@ -1222,6 +1337,25 @@ def test_take_playback_from_the_other_device_here(recording_player):
         assert "Pixel 8" in str(table_of(app).border_title)
 
     run_app(scenario, client=client)
+
+
+@pytest.mark.parametrize("name", ["Handy [/b]", "Handy [rot]"])
+def test_device_names_with_brackets(recording_player, name):
+    client = ControllingClient(TRACKS, [phone(TRACKS[2], device_name=name)])
+
+    async def scenario(app, pilot):
+        app._play_track(0)
+        await open_devices_and_pick(app, pilot, 1)
+        await pilot.press("t")
+        await pilot.pause(0.1)
+        assert name in str(app.main.query_one("#btn-device").render())
+        assert any(name in toast for toast in visible_toasts(app))
+        for _ in range(app_module.MAX_TARGET_MISSES):
+            app._on_sessions([], 0.0)
+        await pilot.pause(0.1)
+        assert sum(name in toast for toast in visible_toasts(app)) == 2
+
+    run_app(scenario, client=client, notifications=True)
 
 
 def test_device_that_disappears_hands_control_back(recording_player):

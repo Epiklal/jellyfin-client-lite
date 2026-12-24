@@ -106,8 +106,8 @@ class Control(Widget):
         self.label = label
         self._action = action
 
-    def render(self) -> str:
-        return self.label
+    def render(self) -> Text:
+        return Text(self.label)  # str läse Textual als Markup ("Gerät: PC [/b]")
 
     def set_label(self, label: str) -> None:
         if label != self.label:
