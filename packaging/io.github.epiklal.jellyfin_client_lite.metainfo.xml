@@ -75,6 +75,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.5.0" date="2026-12-24">
+      <description>
+        <p>Downloads: press d to save the selected track, its album, all search results or the whole library as original files. Before downloads of 1 GB or more, the player shows the size and the free space.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-20">
       <description>
         <p>Remote control between devices: press g to play on another PC, the phone app or Jellyfin Web, or to move the current track there. Other devices can control this player too (a switch in the settings turns that off). Also new: a window with all keys (? or F1), the volume is remembered, a separate lyrics window with cover and controls, and the library reloads by itself when the server has rescanned it.</p>

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 NAME = "jellyfin-client-lite"
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 def _xdg(var: str, default: str) -> Path:
