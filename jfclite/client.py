@@ -368,6 +368,9 @@ class JellyfinClient:
             timeout=(15, 60),
         ) as resp:
             resp.raise_for_status()
+            if resp.headers.get("Content-Type", "").startswith("text/html"):
+                # Anmeldeseite eines WLANs oder Proxys statt der Musik
+                raise requests.ConnectionError("text/html")
             expected = resp.headers.get("Content-Length", "")
             received = 0
             for chunk in resp.iter_content(256 * 1024):

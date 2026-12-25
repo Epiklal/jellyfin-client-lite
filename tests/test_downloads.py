@@ -1,5 +1,6 @@
 """Herunterladen: Dateinamen, Überspringen, Abbruch, Fehler - und der Dialog."""
 
+import errno
 import threading
 import time
 from collections import namedtuple
@@ -126,8 +127,8 @@ def test_file_info(item, expected):
 
 
 class StreamResponse:
-    def __init__(self, chunks, length):
-        self.chunks, self.headers = chunks, {"Content-Length": str(length)}
+    def __init__(self, chunks, length, kind="audio/flac"):
+        self.chunks, self.headers = chunks, {"Content-Length": str(length), "Content-Type": kind}
 
     def __enter__(self):
         return self
@@ -150,6 +151,13 @@ def test_download_notices_a_cut_off_transfer():
         list(client.download("1"))
     assert SERVER  # die Adresse enthält keinen Token, der geht als Header mit
     assert all("token" not in path.lower() for _, path, _, _ in session.calls)
+
+
+def test_login_page_is_no_music():
+    page = StreamResponse([b"<html>"], 6, "text/html; charset=utf-8")
+    client, _ = make_client({"/Items/1/Download": page})
+    with pytest.raises(requests.ConnectionError):
+        list(client.download("1"))
 
 
 # --- Downloader --------------------------------------------------------------
@@ -196,6 +204,51 @@ def test_gives_up(tmp_path, error, tries):
     assert result.aborted and result.error is error
     assert len(client.requested) == tries
     assert files_in(tmp_path) == []
+
+
+@pytest.mark.parametrize("code", [errno.ENAMETOOLONG, errno.ENOENT, errno.EACCES])
+def test_unwritable_file_does_not_stop_the_rest(tmp_path, code):
+    # Unter Windows z.B. ein Pfad mit mehr als 260 Zeichen
+    # - gern gleich ein ganzes Album, weil der Ordnername so lang ist
+    tracks = [track(str(i), f"T{i}") for i in range(12)]
+    data = {t.id: OSError(code, "geht nicht") for t in tracks}
+    client = Files({**data, "0": b"abc", "11": b"ghi"})
+    downloader = Downloader(client)
+    downloader.add(make_plan(client, tracks, tracks, tmp_path))
+    result = finish(downloader)
+    assert (result.saved, result.failed, result.aborted) == (2, 10, False)
+
+
+def test_full_disk_stops_at_once(tmp_path):
+    tracks = [track(str(i), f"T{i}") for i in range(4)]
+    client = Files({t.id: OSError(errno.ENOSPC, "voll") for t in tracks})
+    downloader = Downloader(client)
+    downloader.add(make_plan(client, tracks, tracks, tmp_path))
+    assert finish(downloader).aborted
+    assert client.requested == ["0"]
+
+
+def test_file_in_place_of_a_folder(tmp_path):
+    (tmp_path / "Artist").write_bytes(b"")
+    tracks = [track("1", "Eins"), track("2", "Zwei", artist="Other")]
+    client = Files({"1": b"abc", "2": b"def"})
+    downloader = Downloader(client)
+    downloader.add(make_plan(client, tracks, tracks, tmp_path))
+    result = finish(downloader)
+    assert (result.saved, result.failed, result.aborted) == (1, 1, False)
+    assert files_in(tmp_path) == ["Artist", "Other/Album/05 Zwei.flac"]
+
+
+def test_wrong_size_on_the_server_makes_no_copies(tmp_path):
+    # Server hat die Datei seit einer Änderung noch nicht neu eingelesen
+    tracks = [track("1", "Eins")]
+    client = Files({"1": b"abc"})
+    client.fetch_files = lambda ids: {"1": (99, "flac")}
+    for _ in range(3):
+        downloader = Downloader(client)
+        downloader.add(make_plan(client, tracks, tracks, tmp_path))
+        assert finish(downloader).saved == 1
+        assert files_in(tmp_path) == ["Artist/Album/05 Eins.flac"]
 
 
 def test_cancel_removes_the_partial_file(tmp_path):
@@ -294,6 +347,27 @@ def test_too_little_space_downloads_nothing(tmp_path, monkeypatch):
         await wait_for(pilot, lambda: not app._planning)
         await pilot.pause()
         assert app.downloader.status is None and client.requested == []
+
+    run_app(scenario, client=client, config={"download_dir": str(tmp_path)})
+
+
+def test_queued_tracks_do_not_need_the_space_twice(tmp_path, monkeypatch):
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(downloads.shutil, "disk_usage", lambda path: usage(99, 0, 40))
+    client = Files(DATA)  # 5 Titel zu 6 Bytes
+    client.gate = threading.Event()
+
+    async def scenario(app, pilot):
+        notes = []
+        app.notify = lambda message, **kwargs: notes.append(message)
+        await choose(app, pilot, "all")
+        await wait_for(pilot, lambda: "0/5" in app.sub_title)
+        await choose(app, pilot, "all")
+        await wait_for(pilot, lambda: not app._planning)
+        assert notes[-1] == app_module.t("Wird schon heruntergeladen.")
+        client.gate.set()
+        await wait_for(pilot, lambda: not app.downloader.status)
+        assert len(files_in(tmp_path)) == 5
 
     run_app(scenario, client=client, config={"download_dir": str(tmp_path)})
 

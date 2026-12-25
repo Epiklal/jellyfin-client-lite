@@ -82,6 +82,30 @@ def load_config() -> Optional[dict]:
     return config
 
 
+def merge_changes(path: Path, config: dict, loaded: dict) -> dict:
+    """Was gespeichert werden soll: die Datei, wie sie jetzt ist, plus alles, was
+    sich im Player geändert hat. Wer sie inzwischen von Hand bearbeitet oder mit
+    --setup einen neuen Token geholt hat, verlöre das sonst beim Beenden."""
+    try:
+        current = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return config
+    if not isinstance(current, dict):
+        return config
+    changed = {k: v for k, v in config.items() if k not in loaded or loaded[k] != v}
+    return {**current, **changed}
+
+
+def save_changes(path: Path, config: dict, loaded: dict) -> None:
+    from jfclite.setup import save_config
+
+    save_config(path, merge_changes(path, config, loaded))
+    # Ab jetzt zählt dieser Stand: sonst bliebe eine geänderte und wieder
+    # zurückgestellte Einstellung in der Datei auf dem Zwischenwert
+    loaded.clear()
+    loaded.update(config)
+
+
 def missing_settings(config: dict) -> List[str]:
     """Was in der Config fehlt, um sich anmelden zu können (das Passwort darf
     leer sein, Jellyfin erlaubt Benutzer ohne)."""
@@ -251,12 +275,13 @@ def main() -> None:
     from jfclite.remote import RemoteReceiver
     from jfclite import nowplaying
 
+    loaded = dict(config)
     app = JellyfinClientLite(
         client,
         presence=presence,
         now_playing=nowplaying.NowPlayingFile() if nowplaying.supported() else None,
         config=config,
-        save_config=lambda: save_config(config_path, config),
+        save_config=lambda: save_changes(config_path, config, loaded),
         reporter=PlaybackReporter(client),
         remote=RemoteReceiver(client),
     )
@@ -276,7 +301,7 @@ if __name__ == "__main__":
         main()
     except SystemExit:
         raise
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):  # Strg+C oder Strg+D in der Einrichtung
         print(t("\nBeendet."))
         sys.exit(0)
     except Exception:

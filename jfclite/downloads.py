@@ -7,6 +7,7 @@ Die App fragt den Stand ab (status, take_result), der Thread ruft sie nie auf.
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
@@ -24,6 +25,12 @@ from .client import JellyfinClient, Track
 # So viele Titel dürfen hintereinander scheitern, bevor der Rest entfällt
 MAX_FAILURES = 5
 PART_SUFFIX = ".part"  # halb geladene Datei, wird erst am Ende umbenannt
+# Betrifft nur diesen einen Titel (Pfad zu lang - unter Windows 260 Zeichen -,
+# Ordner gesperrt ...). Alles andere, z.B. eine volle Platte, trifft auch den Rest.
+_ONE_FILE_ERRORS = {
+    errno.ENAMETOOLONG, errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.EEXIST,
+    errno.EINVAL, errno.EACCES, errno.EPERM,
+}
 _FORBIDDEN = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')  # in Windows-Dateinamen nicht erlaubt
 _RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?$", re.IGNORECASE)
 MAX_NAME_BYTES = 180  # die meisten Dateisysteme erlauben 255, Nummer und Endung kommen dazu
@@ -86,7 +93,7 @@ def find_target(path: Path, size: int) -> Tuple[Path, bool]:
     while True:
         try:
             existing = candidate.stat().st_size
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
             return candidate, False
         if not size or existing == size:
             return candidate, True
@@ -203,6 +210,11 @@ class Downloader:
             start.start()
         return len(new)
 
+    def not_queued(self, items: List[Item]) -> List[Item]:
+        """Was davon nicht schon eingereiht ist."""
+        with self._lock:
+            return [item for item in items if item.track.id not in self._ids]
+
     @property
     def status(self) -> Optional[Status]:
         """Stand des laufenden Downloads, None wenn keiner läuft."""
@@ -263,7 +275,8 @@ class Downloader:
                 code = exc.response.status_code if exc.response is not None else None
                 fatal = code in (401, 403) or failures >= MAX_FAILURES
             except Exception as exc:  # Platte voll, keine Schreibrechte ...
-                error, fatal = exc, True
+                error = exc
+                fatal = getattr(exc, "errno", None) not in _ONE_FILE_ERRORS
             with self._lock:
                 self._ids.discard(item.track.id)
                 self._bytes_done = before + item.size
@@ -295,7 +308,11 @@ class Downloader:
                     file.write(chunk)
                     with self._lock:
                         self._bytes_done += len(chunk)
-            os.replace(part, path)
+            # Die Datei kann größer oder kleiner sein, als der Server beim letzten
+            # Einlesen notiert hat - dann ist sie vielleicht doch schon da
+            path, present = find_target(item.path, part.stat().st_size)
+            if not present:
+                os.replace(part, path)
             return True
         finally:
             part.unlink(missing_ok=True)

@@ -568,6 +568,17 @@ def _unique(tracks: List[Track]) -> List[Track]:
     return [track for track in tracks if not (track.id in seen or seen.add(track.id))]
 
 
+def _error_text(error: Optional[Exception]) -> str:
+    """Kurz und ohne die Adresse: in der stehen oft hundert Titel-IDs, und die
+    Meldung verdeckte dann den ganzen Bildschirm."""
+    response = getattr(error, "response", None)
+    if response is not None:
+        return f"{response.status_code} {response.reason or ''}".strip()
+    if isinstance(error, requests.RequestException):
+        return type(error).__name__
+    return str(error)
+
+
 def _clean(value) -> str:
     """Text von einem anderen Gerät: ohne Steuerzeichen und nicht endlos lang."""
     if not isinstance(value, str):
@@ -817,6 +828,11 @@ class JellyfinClientLite(App):
         self._halted = False  # nach zu vielen Ladefehlern angehalten
         self._crashes: list = []  # Zeitpunkte der letzten mpv-Abstürze
         self._loading = False  # Bibliothek wird gerade geladen
+        # Der neue Titel soll nicht am Anfang beginnen (_seek_after_load): bis er
+        # geladen ist, läuft dieser Timer, danach geht es an _seek_to weiter
+        self._seek_timer = None
+        self._seek_to = 0.0
+        self._seek_resume = True  # False: inzwischen wurde Pause gedrückt
         self.config = config if config is not None else {}
         self._save_config = save_config
         self.all_tracks: List[Track] = []
@@ -919,6 +935,14 @@ class JellyfinClientLite(App):
         self.set_interval(1.0, self._show_download)
         self._apply_remote_setting()
 
+    def _notify_text(self, message: str, **kwargs) -> None:
+        """Meldung mit fremdem Text (Gerätename, Pfad, Fehler): eckige Klammern
+        darin sind kein Markup - "[/b]" ließe die App sonst abstürzen."""
+        try:
+            self.notify(message, markup=False, **kwargs)
+        except TypeError:  # ältere Textual-Versionen kennen markup noch nicht
+            self.notify(escape(message), **kwargs)
+
     def _np_title(self, text) -> None:
         self._local_np[0] = text
         if self.target is None:
@@ -965,7 +989,7 @@ class JellyfinClientLite(App):
     def _on_library_error(self, exc: Exception) -> None:
         self._np_title(t("⚠ Bibliothek konnte nicht geladen werden"))
         self._np_sub(
-            f"{type(exc).__name__}: {exc}  —  " + t("[r] zum erneuten Versuch")
+            f"{_error_text(exc)}  —  " + t("[r] zum erneuten Versuch")
         )
 
     def _on_library_loaded(self, tracks: List[Track]) -> None:
@@ -1030,6 +1054,11 @@ class JellyfinClientLite(App):
         ohne den laufenden Titel zu unterbrechen."""
         if not tracks:
             return
+        if not self.all_tracks:
+            # Die gemerkte Liste war leer (z.B. Platte am Server nicht
+            # eingehängt): erst jetzt gibt es etwas zu spielen
+            self._on_library_loaded(tracks)
+            return
         self.all_tracks = tracks
         if self._halted:
             # Angehalten, weil die alten IDs nicht mehr ladbar waren: mit der
@@ -1043,10 +1072,15 @@ class JellyfinClientLite(App):
             self.notify(t("Bibliothek aktualisiert: {n} Titel", n=len(tracks)))
             return
         current = self.queue[self.current_index]
-        self._reshuffle(tracks, first=current)
+        # Wer gerade sucht, tippt sonst ins Leere - und die Tasten lösen etwas aus
+        search = self.main.query_one("#search", Input)
+        searching = search.has_class("visible")
+        self._reshuffle(tracks, first=current, keep_search=searching)
         self.current_index = 0
         self._update_neighbors()
         self._show_current()
+        if searching:
+            self._apply_search(search.value)
         self.notify(t("Bibliothek aktualisiert: {n} Titel", n=len(tracks)))
 
     def _reshuffle(
@@ -1054,6 +1088,7 @@ class JellyfinClientLite(App):
         tracks: List[Track],
         first: Optional[Track] = None,
         shuffle: Optional[bool] = None,
+        keep_search: bool = False,
     ) -> None:
         """Ordnet neu (gemischt oder sortiert, je nach Einstellung) und baut die
         Tabelle in der neuen Reihenfolge auf - sonst passt die markierte Zeile
@@ -1068,7 +1103,8 @@ class JellyfinClientLite(App):
         self.search_active = False
         self._remote_queue = ""
         self._album_name = None
-        self._close_search_box()
+        if not keep_search:
+            self._close_search_box()
         self._fill_table(self.queue)
 
     def _close_search_box(self) -> None:
@@ -1137,6 +1173,10 @@ class JellyfinClientLite(App):
         track = self.queue[index]
         url = self.client.stream_url(track.id)
         self.player.load(url)
+        if self._seek_timer is not None:
+            # Der vorige Titel wartete noch pausiert auf seinen Sprung
+            self._cancel_seek()
+            self.player.play_pause(not self._seek_resume)
         if position > 0:
             self._seek_after_load(url, position)
         self._update_neighbors()
@@ -1147,21 +1187,28 @@ class JellyfinClientLite(App):
         Spulen ins Leere. Bis dahin pausiert, damit der Anfang nicht anklingt."""
         player = self.player
         player.play_pause(True)
+        self._seek_to, self._seek_resume = position, True
         deadline = time.monotonic() + 5
 
         def check() -> None:
             if self.player is not player or not player.alive:
-                timer.stop()
+                self._cancel_seek()
                 return
             loaded = player.get_property("path") == url and player.duration > 0
             if loaded or time.monotonic() > deadline:
-                timer.stop()
+                self._cancel_seek()
                 if loaded:
-                    player.seek(position, relative=False)
-                player.play_pause(False)
+                    player.seek(self._seek_to, relative=False)
+                if self._seek_resume:
+                    player.play_pause(False)
                 self._refresh_status()
 
-        timer = self.set_interval(0.1, check)
+        self._seek_timer = self.set_interval(0.1, check)
+
+    def _cancel_seek(self) -> None:
+        if self._seek_timer is not None:
+            self._seek_timer.stop()
+            self._seek_timer = None
 
     def _update_neighbors(self) -> None:
         if self.player is None:
@@ -1262,6 +1309,7 @@ class JellyfinClientLite(App):
             self._show_current()
 
     def _halt(self) -> None:
+        self._cancel_seek()
         self.player.stop()
         self.player.failures = 0
         self._halted = True
@@ -1308,7 +1356,7 @@ class JellyfinClientLite(App):
             self._update_title()
         elif row == self.current_index:
             return
-        self._play_track(row)
+        self._play_chosen(row)
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         """Klick (oder Enter) auf einen Titel in der Queue spielt ihn ab."""
@@ -1317,7 +1365,14 @@ class JellyfinClientLite(App):
         if self.target is not None:
             self._play_on_target(self._target_upcoming()[event.list_view.index :])
         else:
-            self._play_track(self.current_index + 1 + event.list_view.index)
+            self._play_chosen(self.current_index + 1 + event.list_view.index)
+
+    def _play_chosen(self, index: int) -> None:
+        """Ausgewählter Titel: läuft auch dann los, wenn vorher pausiert war."""
+        self._play_track(index)
+        if self.player is not None:
+            self.player.play_pause(False)
+            self._refresh_status()
 
     def on_seek_bar_seek(self, event: SeekBar.Seek) -> None:
         if self.target is not None:
@@ -1355,6 +1410,8 @@ class JellyfinClientLite(App):
             # Autoplay war aus: Leertaste startet bei der markierten Zeile
             table = self.main.query_one(TrackTable)
             self._play_track(table.cursor_row if self.shown is self.queue else 0)
+        elif self._seek_timer is not None:
+            self._seek_resume = True  # steht nur kurz still, bis der Titel geladen ist
         else:
             self.player.play_pause()
             self._refresh_status()
@@ -1424,7 +1481,7 @@ class JellyfinClientLite(App):
             if self._save_config:
                 self._save_config()
         except OSError as exc:
-            self.notify(t("Speichern fehlgeschlagen: {error}", error=exc), severity="error")
+            self._notify_text(t("Speichern fehlgeschlagen: {error}", error=exc), severity="error")
         self._apply_view()
 
     def action_toggle_lyrics(self) -> None:
@@ -1692,7 +1749,9 @@ class JellyfinClientLite(App):
             "show_cover": self.config.get("show_cover", True),
             "show_lyrics": self.config.get("show_lyrics", True),
             "report_playback": self.config.get("report_playback", True),
-            "start_mode": self.config.get("start_mode", "shuffle"),
+            # Etwas anderes aus der Datei gilt als sortiert (_reshuffle) - die
+            # Auswahlliste nähme es nicht an
+            "start_mode": "shuffle" if self.config.get("start_mode", "shuffle") == "shuffle" else "sorted",
             "language": self.config.get("language") if self.config.get("language") in ("de", "en") else "auto",
         }
         if self.presence:
@@ -1716,7 +1775,7 @@ class JellyfinClientLite(App):
                 if self._save_config:
                     self._save_config()
             except OSError as exc:
-                self.notify(t("Speichern fehlgeschlagen: {error}", error=exc), severity="error")
+                self._notify_text(t("Speichern fehlgeschlagen: {error}", error=exc), severity="error")
                 return
             self._apply_view()
             self.notify(t("Gespeichert (Autoplay, Reihenfolge und Sprache gelten ab dem nächsten Start)."))
@@ -1866,13 +1925,16 @@ class JellyfinClientLite(App):
         elif command in ("Pause", "Stop"):
             # Stop hält nur an: der Player bleibt bereit, Leertaste spielt weiter
             if not self._halted:
+                self._seek_resume = False
                 self.player.play_pause(True)
         elif command == "NextTrack":
             self._play_next()
         elif command == "PreviousTrack":
             self._play_prev()
         elif command == "Seek" and isinstance(ticks, (int, float)):
-            self.player.seek(max(0.0, ticks / 10_000_000), relative=False)
+            self._seek_to = max(0.0, ticks / 10_000_000)
+            if self._seek_timer is None:
+                self.player.seek(self._seek_to, relative=False)
         elif command == "Rewind":
             self.player.seek(-10)
         elif command == "FastForward":
@@ -1888,7 +1950,7 @@ class JellyfinClientLite(App):
                     seconds = min(30.0, max(2.0, float(timeout) / 1000)) if timeout else 6.0
                 except (TypeError, ValueError):
                     seconds = 6.0
-                self.notify(escape(text), title=escape(_clean(args.get("Header"))), timeout=seconds)
+                self._notify_text(text, title=_clean(args.get("Header")), timeout=seconds)
             return
         if self.player is None:
             return
@@ -2008,7 +2070,7 @@ class JellyfinClientLite(App):
         if source is not None:
             source_id = source.id
             self._send(lambda: self.client.send_playstate(source_id, "Pause"))
-        self.notify(t("Wiedergabe läuft jetzt auf {device}.", device=dest.label))
+        self._notify_text(t("Wiedergabe läuft jetzt auf {device}.", device=dest.label))
 
     def _playing_now(self) -> Tuple[List[Track], float]:
         """Laufender Titel samt der folgenden und die Position - von hier oder
@@ -2063,7 +2125,7 @@ class JellyfinClientLite(App):
         if found is None:
             self._target_misses += 1
             if self._target_misses >= MAX_TARGET_MISSES:
-                self.notify(
+                self._notify_text(
                     t("{device} ist nicht mehr erreichbar.", device=self.target.label),
                     severity="warning",
                 )
@@ -2158,7 +2220,9 @@ class JellyfinClientLite(App):
         # Das Gerät braucht einen Moment, bis es den neuen Stand gemeldet hat
         self._target_fresh_after = time.monotonic() + 0.4
         if error is not None:
-            self.notify(t("Befehl kam nicht an: {error}", error=error), severity="warning")
+            self._notify_text(
+                t("Befehl kam nicht an: {error}", error=_error_text(error)), severity="warning"
+            )
         if self.is_running:
             self.set_timer(0.6, self._poll_sessions)
 
@@ -2291,6 +2355,12 @@ class JellyfinClientLite(App):
             if plan.present:
                 self.notify(t("Schon heruntergeladen."))
             return
+        # Was schon in der Warteschlange steht, braucht den Platz nicht zweimal
+        new = self.downloader.not_queued(plan.items)
+        if not new:
+            self._start_download(plan)  # meldet nur, dass alles schon läuft
+            return
+        plan.items = new
         if plan.size + self.downloader.pending_bytes > plan.free:
             self.notify(
                 t(
@@ -2336,8 +2406,8 @@ class JellyfinClientLite(App):
 
     def _on_download_result(self, result: Result) -> None:
         if result.saved:
-            self.notify(
-                t("{n} Titel heruntergeladen nach {path}", n=result.saved, path=escape(str(result.folder))),
+            self._notify_text(
+                t("{n} Titel heruntergeladen nach {path}", n=result.saved, path=result.folder),
                 timeout=10,
             )
         if result.cancelled:
@@ -2345,10 +2415,10 @@ class JellyfinClientLite(App):
         elif result.aborted:
             self._download_failed(result.error)
         elif result.failed:
-            self.notify(
+            self._notify_text(
                 t(
                     "{n} Titel ließen sich nicht herunterladen: {error}",
-                    n=result.failed, error=escape(str(result.error)),
+                    n=result.failed, error=_error_text(result.error),
                 ),
                 severity="warning",
                 timeout=10,
@@ -2362,8 +2432,8 @@ class JellyfinClientLite(App):
                 "Dashboard bei den Benutzern erlauben."
             )
         else:
-            message = t("Download fehlgeschlagen: {error}", error=escape(str(error)))
-        self.notify(message, severity="error", timeout=10)
+            message = t("Download fehlgeschlagen: {error}", error=_error_text(error))
+        self._notify_text(message, severity="error", timeout=10)
 
     def action_help(self) -> None:
         if not isinstance(self.screen, ModalScreen):

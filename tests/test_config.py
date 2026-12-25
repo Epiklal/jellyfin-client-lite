@@ -8,7 +8,7 @@ import sys
 import pytest
 
 import run
-from jfclite.setup import _is_exposed_http, _normalize_url, _password_login, save_config
+from jfclite.setup import _ask_server, _is_exposed_http, _normalize_url, _password_login, save_config
 
 
 @pytest.fixture
@@ -165,7 +165,46 @@ def test_failed_save_keeps_the_old_config(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8")) == {"username": "old"}
 
 
+def test_saving_keeps_what_changed_in_the_file_meanwhile(tmp_path):
+    # --setup in einem zweiten Terminal oder von Hand bearbeitet, während der Player lief
+    path = tmp_path / "config.json"
+    loaded = {"access_token": "alt", "autoplay": True}
+    config = {**loaded, "volume": 70}
+    save_config(path, {"access_token": "neu", "autoplay": True, "download_dir": "~/x"})
+    assert run.merge_changes(path, config, loaded) == {
+        "access_token": "neu", "autoplay": True, "download_dir": "~/x", "volume": 70,
+    }
+
+
+def test_setting_changed_and_changed_back(tmp_path):
+    path = tmp_path / "config.json"
+    config = {"start_mode": "shuffle"}
+    save_config(path, config)
+    loaded = dict(config)
+    for mode in ("sorted", "shuffle"):
+        config["start_mode"] = mode
+        run.save_changes(path, config, loaded)
+        assert json.loads(path.read_text()) == {"start_mode": mode}
+
+
+@pytest.mark.parametrize("content", [None, "", "{kaputt", "[1]"])
+def test_saving_over_an_unreadable_file(tmp_path, content):
+    path = tmp_path / "config.json"
+    if content is not None:
+        path.write_text(content)
+    assert run.merge_changes(path, {"a": 1}, {"a": 1}) == {"a": 1}
+
+
 # --- Einrichtung ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("typo", ["192.168.1..10:8096", "http://[::1", "nas:99999", "ä..b"])
+def test_mistyped_address_asks_again(monkeypatch, capsys, typo):
+    answers = iter([typo])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    with pytest.raises(StopIteration):  # fragt ein zweites Mal
+        _ask_server("")
+    assert typo in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
