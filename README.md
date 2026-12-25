@@ -15,6 +15,10 @@ interface plus ~70 MB for mpv, and about 0.3 % of one CPU core while playing.
 > The interface comes in English and German. It follows your system language;
 > set `"language"` in the config (or the settings dialog) to override that.
 
+![Shuffled library with lyrics, then a search and the list of devices](docs/demo.gif)
+
+*Recorded against a test server; the artists and covers are made up.*
+
 ## What it does
 
 - shuffles your entire library, reshuffles when it gets to the end
@@ -258,6 +262,8 @@ Your Jellyfin user needs the permission to download media (user settings in
 the Jellyfin dashboard).
 
 ## Remote control
+
+![Device list: this PC, a phone in the living room, another PC and a browser](docs/devices.png)
 
 Press `g` or click *Device: here* at the bottom. The list shows your other
 devices that are online right now: other PCs running this player, the phone
